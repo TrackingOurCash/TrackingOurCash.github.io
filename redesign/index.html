@@ -1,0 +1,441 @@
+<!DOCTYPE html>
+<html lang="en" data-dir="mag">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>TrackingOurCash redesign preview</title>
+<meta name="claude:search" content="A design preview of a Canadian federal spending map site. A sculpted clay-style relief map of all federal ridings, coloured by party and shaded by dollars per person, pans and zooms to any riding you click. Three looks can be switched (magazine, broadsheet newspaper, clay studio) and page sections can be dragged into a new order.">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Inter:wght@400;500;600;700&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Nunito:wght@400;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
+<style>
+/* VOICE  work: a graphics-desk money map, three dressings of the same content
+   IDEA   a sculpted plasticine relief model of Canada on a table, one piece per riding
+   PICTURE the clay map, full width, lit from the north-west; clicked pieces lift and the camera flies to them
+   COLOUR party colours lead on the clay; each direction sets ground, ink, one accent
+   TYPE   A Source Serif 4 + Inter; B Libre Caslon + blackletter nameplate; C Fredoka + Nunito
+   LAYOUT laptop: headline band, map 1fr + controls column, stories below; phone: title, map, bottom sheet, controls */
+:root{color-scheme:light dark}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+[data-dir=mag]{--bg:light-dark(#fff,#10191e);--ink:light-dark(#121212,#eef1f2);--mute:light-dark(#5b6770,#9fb0ba);--acc:#e3120b;--panel:light-dark(#e3ecf0,#1a262d);--rule:light-dark(#c9d3d8,#2b3a42);--sea:light-dark(#cfe0e8,#0b1519);--other:light-dark(#ebe8e1,#1e272b);--clay:light-dark(#f2ede4,#2c3337);--disp:'Source Serif 4',Georgia,serif;--txt:Inter,system-ui,sans-serif;--rad:4px}
+[data-dir=paper]{--bg:light-dark(#f3f0e8,#171614);--ink:light-dark(#161411,#ece6da);--mute:light-dark(#5e5850,#aaa293);--acc:light-dark(#161411,#ece6da);--panel:transparent;--rule:light-dark(#161411,#ece6da);--sea:light-dark(#dcd8cc,#0f0e0c);--other:light-dark(#e9e5da,#24221e);--clay:light-dark(#f1ece2,#2e2b27);--disp:'Libre Caslon Text',Georgia,serif;--txt:'Libre Caslon Text',Georgia,serif;--rad:0px}
+[data-dir=clay]{--bg:light-dark(#f7dcc8,#2a1d1a);--ink:light-dark(#2b1a14,#f7e6da);--mute:light-dark(#7a5546,#cfae9f);--acc:#ff5a36;--panel:light-dark(#fdebdf,#3a2a25);--rule:light-dark(#eec3a8,#4d3830);--sea:light-dark(#8fcbdc,#163f4b);--other:light-dark(#ecd0bb,#4a3530);--clay:light-dark(#fbf1e6,#5a4740);--disp:Fredoka,'Nunito',sans-serif;--txt:Nunito,system-ui,sans-serif;--rad:22px}
+*{box-sizing:border-box;min-width:0}
+html,body{margin:0}
+body{background:var(--bg);color:var(--ink);font:16px/1.55 var(--txt);overflow-x:clip}
+button,input,select{font:inherit;color:inherit}
+a{color:inherit}
+.pv{position:sticky;top:0;z-index:40;display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:8px max(2vw,12px);background:#1d1d1f;color:#f4f4f4;font:500 14px/1.2 Inter,system-ui,sans-serif}
+.pv b{margin-inline-end:4px}
+.pv .seg{display:flex;background:#333;border-radius:8px;padding:3px;gap:2px;flex-wrap:wrap}
+.pv button{background:none;border:0;color:#ddd;padding:8px 12px;border-radius:6px;cursor:pointer;min-height:36px}
+.pv button[aria-pressed=true]{background:#f4f4f4;color:#111}
+.pv .arr{margin-inline-start:auto;background:#f4f4f4;color:#111}
+.pv .arr[aria-pressed=true]{background:#ffd43b}
+.arrbar{display:none;gap:8px;flex-wrap:wrap;align-items:center;padding:10px max(2vw,12px);background:#ffd43b;color:#111;font:500 14px/1.3 Inter,sans-serif;position:sticky;top:52px;z-index:39}
+.arranging .arrbar{display:flex}
+.arrbar button{background:#111;color:#fff;border:0;border-radius:6px;padding:8px 12px;min-height:36px;cursor:pointer}
+.arrbar button[aria-pressed=true]{background:#fff;color:#111;outline:2px solid #111}
+.arrbar span{flex:1 1 220px}
+.wrap{max-width:1320px;margin:0 auto;padding-inline:max(2.5vw,16px)}
+.mast{display:flex;align-items:flex-end;gap:20px;flex-wrap:wrap;padding-block:20px 10px}
+.logo{font:700 clamp(26px,3.4vw,40px)/1 var(--disp);letter-spacing:-.02em;margin:0}
+.logo i{font-style:normal;color:var(--acc)}
+.mast p{margin:0;color:var(--mute);font-size:15px;flex:1 1 260px}
+.nav{display:flex;gap:2px;overflow-x:auto;scrollbar-width:thin;border-block:1px solid var(--rule);padding-block:2px}
+.nav a{flex:none;text-decoration:none;padding:10px 12px;font:500 14px/1.2 var(--txt);color:var(--mute);border-radius:var(--rad)}
+.nav a[aria-current]{color:var(--ink);font-weight:700;box-shadow:inset 0 -3px var(--acc)}
+.nav a:hover{color:var(--ink)}
+.lede{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:clamp(16px,3vw,44px);align-items:start;padding-block:22px 18px}
+.lede h1{font:700 clamp(30px,4.1vw,52px)/1.05 var(--disp);letter-spacing:-.02em;margin:0;text-wrap:balance}
+.lede p{margin:0;color:var(--mute);font-size:17px;max-width:60ch}
+.figs{display:grid;grid-template-columns:repeat(auto-fit,minmax(8.5em,1fr));gap:12px}
+.figs div{border-top:2px solid var(--ink);padding-top:6px}
+.figs b{display:block;font:700 clamp(22px,2.4vw,30px)/1.1 var(--disp);white-space:nowrap}
+.figs span{font-size:13px;color:var(--mute)}
+.stage{display:grid;grid-template-columns:minmax(0,1fr) 330px;gap:20px;align-items:start}
+.ctl-left .stage{grid-template-columns:330px minmax(0,1fr)}
+.ctl-left .side{order:-1}
+.ctl-top .stage{grid-template-columns:minmax(0,1fr)}
+.ctl-top .side{order:-1;display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:12px}
+.mapbox{position:relative;height:min(76svh,760px);min-height:420px;border-radius:var(--rad);overflow:hidden;background:var(--sea);touch-action:none}
+.mapbox canvas{position:absolute;inset:0;width:100%;height:100%;cursor:grab}
+.mapbox canvas.hot{cursor:pointer}
+.mapbox canvas:active{cursor:grabbing}
+.tools{position:absolute;top:12px;left:12px;right:12px;display:flex;gap:8px;flex-wrap:wrap;pointer-events:none}
+.tools>*{pointer-events:auto}
+.srch{flex:1 1 200px;max-width:300px;min-height:44px;padding:8px 12px;border:1px solid var(--rule);border-radius:var(--rad);background:color-mix(in srgb,var(--bg) 92%,transparent);font-size:16px}
+.chips{display:flex;gap:6px;overflow-x:auto;flex:1 1 320px;padding-bottom:2px}
+.chip{flex:none;border:1px solid var(--rule);background:color-mix(in srgb,var(--bg) 90%,transparent);border-radius:999px;padding:8px 12px;font-size:14px;cursor:pointer;min-height:40px}
+.chip:hover{border-color:var(--ink)}
+.zoom{position:absolute;right:12px;bottom:12px;display:grid;gap:6px}
+.zoom button{width:44px;height:44px;border-radius:var(--rad);border:1px solid var(--rule);background:var(--bg);font-size:20px;cursor:pointer}
+.legend{position:absolute;left:12px;bottom:12px;background:color-mix(in srgb,var(--bg) 92%,transparent);border-radius:var(--rad);padding:8px 10px;font-size:13px;display:grid;gap:4px;max-width:260px}
+.legend summary{cursor:pointer;font-weight:600;min-height:24px}
+.legend:not([open]){padding:6px 10px}
+.legend .row{display:flex;align-items:center;gap:6px}
+.legend i{display:inline-block;width:64px;height:10px;border-radius:5px}
+.legend .hatch{width:22px;height:14px;border-radius:3px;background:repeating-linear-gradient(45deg,#d71920 0 4px,#1b4c9e 4px 8px)}
+.card{position:absolute;right:12px;top:68px;width:340px;max-height:calc(100% - 140px);overflow:auto;background:var(--bg);border:1px solid var(--rule);border-radius:var(--rad);padding:16px 16px 14px;box-shadow:0 10px 30px rgba(0,0,0,.18);display:none}
+.card.on{display:block}
+.card h2{font:700 24px/1.1 var(--disp);margin:0 0 2px;letter-spacing:-.01em;padding-right:36px}
+.card .x{position:absolute;top:8px;right:8px;width:40px;height:40px;border:0;background:none;font-size:22px;cursor:pointer;border-radius:var(--rad)}
+.card .reg{color:var(--mute);font-size:14px;margin:0 0 10px}
+.pty{display:inline-flex;align-items:center;gap:6px;font-weight:600}
+.pty::before{content:"";width:12px;height:12px;border-radius:50%;background:var(--pc)}
+.shares{display:flex;height:12px;border-radius:6px;overflow:hidden;margin:8px 0 4px}
+.kv{display:grid;grid-template-columns:auto auto;justify-content:space-between;gap:4px 12px;font-size:15px;margin:10px 0}
+.kv dt{color:var(--mute)}.kv dd{margin:0;text-align:right;font-weight:600;white-space:nowrap;font-variant-numeric:tabular-nums}
+.card h3{font:600 13px/1.3 var(--txt);color:var(--mute);margin:12px 0 4px}
+.card ul{margin:0;padding-left:18px;font-size:14px}
+.badge{display:inline-block;background:var(--acc);color:#fff;border-radius:99px;font:700 12px/1 var(--txt);padding:4px 8px;margin-left:6px;vertical-align:middle}
+[data-dir=paper] .badge{background:var(--ink);color:var(--bg);border-radius:0}
+.side{display:grid;gap:14px}
+.sec{position:relative;background:var(--panel);border-radius:var(--rad);padding:14px 16px}
+.sec h3{font:700 17px/1.2 var(--disp);margin:0 0 8px}
+.sec .note{font-size:13px;color:var(--mute);margin:6px 0 0}
+.opt{display:flex;align-items:center;gap:10px;min-height:40px;font-size:15px;cursor:pointer}
+.opt input{width:18px;height:18px;accent-color:var(--acc);flex:none}
+.tog{display:flex;justify-content:space-between;align-items:center;min-height:44px;font-size:15px;cursor:pointer;gap:10px}
+.tog input{appearance:none;width:44px;height:26px;border-radius:13px;background:var(--rule);position:relative;flex:none;cursor:pointer;transition:background .2s}
+.tog input::after{content:"";position:absolute;top:3px;left:3px;width:20px;height:20px;border-radius:50%;background:#fff;box-shadow:0 1px 3px rgba(0,0,0,.3);transition:left .2s}
+.tog input:checked{background:var(--acc)}
+.tog input:checked::after{left:21px}
+[data-dir=paper] .tog input:checked{background:var(--ink)}
+select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);border-radius:var(--rad);background:var(--bg);font-size:16px}
+.spark{display:flex;align-items:flex-end;gap:2px;height:46px;margin:6px 0 4px}
+.spark i{flex:1;background:var(--ink);opacity:.75;border-radius:2px 2px 0 0;min-height:1px}
+.spark i.pale{opacity:.25}
+.lower{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;padding-block:28px}
+.lower .sec{background:none;padding:0;border-top:2px solid var(--ink);padding-top:10px}
+.lower .sec h3{font-size:22px}
+.bars{display:grid;gap:4px;font-size:14px}
+.bars button{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 10px;text-align:left;background:none;border:0;padding:4px 0;cursor:pointer;border-radius:var(--rad)}
+.bars button:hover .nm{text-decoration:underline}
+.bars .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+.bars .v{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
+.bars .b{grid-column:1/-1;height:8px;border-radius:4px;background:var(--pc)}
+.about{columns:2 300px;column-gap:32px;font-size:15px}
+.about p{margin:0 0 10px;break-inside:avoid}
+.foot{border-top:1px solid var(--rule);padding-block:20px 40px;color:var(--mute);font-size:14px}
+.handle{display:none;position:absolute;top:8px;right:8px;gap:4px;z-index:2}
+.handle button{width:36px;height:36px;border:0;border-radius:6px;background:#111;color:#fff;cursor:pointer;font:600 16px/1 Inter,sans-serif}
+.handle .grip{cursor:grab}
+.arranging .handle{display:flex}
+.arranging .sec{outline:2px dashed #e0a800;outline-offset:2px}
+.arranging .side,.arranging .lower{min-height:90px;background:repeating-linear-gradient(45deg,transparent 0 10px,rgba(224,168,0,.08) 10px 20px)}
+.sortable-ghost{opacity:.35}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:8px;font:500 14px Inter,sans-serif;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none}
+.toast.on{opacity:1}
+.copybox{display:none;width:100%;font:13px/1.4 ui-monospace,monospace;min-height:80px;margin-top:6px}
+.copybox.on{display:block}
+/* broadsheet */
+[data-dir=paper] .logo{font:400 clamp(36px,5.6vw,68px)/1 UnifrakturMaguntia,serif;letter-spacing:0;text-align:center;flex:1 1 100%}
+[data-dir=paper] .mast{flex-direction:column;align-items:center;text-align:center;border-bottom:4px double var(--ink);padding-bottom:8px}
+[data-dir=paper] .mast p{font-style:italic}
+[data-dir=paper] .nav{border-top:0;border-bottom:1px solid var(--ink);justify-content:safe center;font-family:Inter,sans-serif}
+[data-dir=paper] .nav a{font-family:Inter,sans-serif;text-transform:none}
+[data-dir=paper] .lede{grid-template-columns:minmax(0,1fr);text-align:center;justify-items:center;border-bottom:1px solid var(--ink)}
+[data-dir=paper] .lede h1{font-weight:700;max-width:22ch}
+[data-dir=paper] .lede p{columns:2 260px;column-gap:28px;text-align:justify;hyphens:auto;max-width:900px;color:var(--ink)}
+[data-dir=paper] .figs{width:100%;max-width:900px}
+[data-dir=paper] .figs div{border-top:1px solid var(--ink);text-align:center}
+[data-dir=paper] .sec{border-top:3px solid var(--ink);padding:8px 0 4px}
+[data-dir=paper] .side .sec{border-bottom:1px solid var(--ink)}
+[data-dir=paper] .stage{border-bottom:1px solid var(--ink);padding-bottom:18px}
+[data-dir=paper] .mapbox{border:1px solid var(--ink)}
+[data-dir=paper] .lower .sec{border-top:3px double var(--ink)}
+[data-dir=paper] .lower{column-gap:28px}
+[data-dir=paper] .lower .sec+.sec{border-left:0}
+[data-dir=paper] .about{text-align:justify;hyphens:auto}
+[data-dir=paper] .kv,[data-dir=paper] .bars,[data-dir=paper] .opt,[data-dir=paper] .tog,[data-dir=paper] .legend,[data-dir=paper] .chip{font-family:Inter,sans-serif}
+/* clay studio */
+[data-dir=clay] .sec,[data-dir=clay] .card,[data-dir=clay] .legend{box-shadow:inset 0 2px 0 rgba(255,255,255,.55),inset 0 -4px 0 rgba(120,60,30,.12),0 6px 0 rgba(120,60,30,.12)}
+[data-dir=clay] .mapbox{box-shadow:inset 0 3px 0 rgba(255,255,255,.4),0 10px 0 rgba(120,60,30,.16);border-radius:28px}
+[data-dir=clay] .chip,[data-dir=clay] .zoom button,[data-dir=clay] .srch{box-shadow:0 3px 0 rgba(120,60,30,.18);border-color:transparent}
+[data-dir=clay] .lede h1{font-weight:600;letter-spacing:-.01em}
+[data-dir=clay] .logo{font-weight:600}
+[data-dir=clay] .figs div{border:0;background:var(--panel);border-radius:18px;padding:10px 14px;box-shadow:0 4px 0 rgba(120,60,30,.12)}
+[data-dir=clay] .lower .sec{border:0;background:var(--panel);padding:16px 18px}
+[data-dir=clay] .nav{border:0;gap:6px}
+[data-dir=clay] .nav a{background:var(--panel)}
+[data-dir=clay] .nav a[aria-current]{background:var(--acc);color:#fff;box-shadow:none}
+@media(max-width:900px){.stage,.ctl-left .stage{grid-template-columns:minmax(0,1fr)}.ctl-left .side{order:0}.side{grid-template-columns:repeat(auto-fit,minmax(260px,1fr))}.lede{grid-template-columns:minmax(0,1fr)}}
+@media(max-width:760px){
+ .pv{font-size:13px}.pv b{display:none}.pv button{padding:7px 9px}
+ .arrbar{top:96px}
+ .mapbox{height:62svh;min-height:360px;margin-inline:calc(-1*max(2.5vw,16px));border-radius:0}
+ [data-dir=clay] .mapbox{border-radius:0}
+ .legend{display:none}
+ .tools{top:8px;left:8px;right:8px}.srch{max-width:none}
+ .card{position:fixed;left:0;right:0;bottom:0;top:auto;width:auto;max-height:52svh;border-radius:18px 18px 0 0;z-index:30;padding-top:22px}
+ .card::before{content:"";position:absolute;top:8px;left:50%;width:40px;height:4px;border-radius:2px;background:var(--rule);transform:translateX(-50%)}
+ .lede h1{font-size:clamp(26px,7.4vw,34px)}
+ .lede p{font-size:16px}
+}
+@media(prefers-reduced-motion:reduce){*{transition:none!important}}
+</style>
+</head>
+<body>
+<div class="pv" role="toolbar" aria-label="Preview controls">
+ <b>Preview</b>
+ <div class="seg" id="dirs"><button data-d="mag" aria-pressed="true">A · Magazine</button><button data-d="paper" aria-pressed="false">B · Broadsheet</button><button data-d="clay" aria-pressed="false">C · Clay studio</button></div>
+ <button class="arr" id="arr" aria-pressed="false">Arrange sections</button>
+</div>
+<div class="arrbar" id="arrbar">
+ <span>Drag a section by ⠿, or use ↑ ↓. You can move controls into the page and stories into the side column.</span>
+ <b>Controls:</b><button data-cp="right">Right</button><button data-cp="left">Left</button><button data-cp="top">Above map</button>
+ <button id="reset">Reset</button><button id="copy">Copy my layout</button>
+ <textarea class="copybox" id="copybox" readonly aria-label="Your layout"></textarea>
+</div>
+
+<header class="wrap">
+ <div class="mast"><h2 class="logo">Tracking<i>Our</i>Cash</h2><p>Where federal money lands, riding by riding, and how each riding voted.</p></div>
+ <nav class="nav" id="nav" aria-label="Pages"></nav>
+</header>
+
+<main class="wrap" id="root">
+ <section class="lede">
+  <div><h1 id="hl">Loading the map…</h1></div>
+  <div><p id="deck"></p><div class="figs" id="figs"></div></div>
+ </section>
+ <div class="stage">
+  <div class="mapbox" id="mapbox">
+   <canvas id="cv" aria-label="Clay relief map of federal ridings. Click a riding to fly to it."></canvas>
+   <div class="tools"><input class="srch" id="srch" list="rl" placeholder="Find a riding" aria-label="Find a riding"><datalist id="rl"></datalist><div class="chips" id="chips"></div></div>
+   <details class="legend" id="lgd" open><summary>Key</summary><div id="legend"></div></details>
+   <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Whole country">⌂</button></div>
+   <aside class="card" id="card" aria-live="polite"></aside>
+  </div>
+  <div class="side" id="side">
+   <section class="sec" data-sec="timeline"><h3>Timeline</h3>
+    <label class="opt"><input type="radio" name="tl" checked> Since the last federal election, April 28, 2025 (Liberal PM Mark Carney)</label>
+    <label class="opt"><input type="radio" name="tl"> Current budget, Nov 2026 to now</label>
+    <label class="opt"><input type="radio" name="tl"> Nov 2025 to Nov 2026</label>
+    <label class="opt"><input type="radio" name="tl"> Nov 2025 to now</label>
+    <div class="spark" id="spark" aria-label="Grants placed in ridings by month"></div>
+    <p class="note">Grants by month since the election. Pale months are still filling in.</p></section>
+   <section class="sec" data-sec="departments"><h3>Departments</h3><select class="dep" id="dep" aria-label="Department"></select><p class="note" id="depnote">All departments.</p></section>
+   <section class="sec" data-sec="colour"><h3>Map colour</h3>
+    <label class="opt"><input type="radio" name="mc" value="pc" checked> Depth = $ per person</label>
+    <label class="opt"><input type="radio" name="mc" value="chg"> Depth = change per cycle</label></section>
+   <section class="sec" data-sec="layers"><h3>Show on the map</h3>
+    <label class="tog">Grants <input type="checkbox" id="lg" checked></label>
+    <label class="tog">Contracts <input type="checkbox" id="lc" checked></label>
+    <label class="tog">Megacontracts ($100M+) <input type="checkbox" id="lm" checked></label>
+    <label class="tog">Budget commitments (dots) <input type="checkbox" id="lb" checked></label>
+    <label class="tog">Close-race hatching <input type="checkbox" id="lh" checked></label></section>
+  </div>
+ </div>
+ <div class="lower" id="lower">
+  <section class="sec" data-sec="top"><h3>Most money per person</h3><div class="bars" id="top"></div></section>
+  <section class="sec" data-sec="close"><h3>The closest seats</h3><div class="bars" id="close"></div></section>
+  <section class="sec" data-sec="mega"><h3>Megacontracts</h3><div class="bars" id="mega"></div></section>
+  <section class="sec" data-sec="about"><h3>How to read this map</h3><div class="about">
+   <p>Each riding is a piece of clay in the colour of its MP's party. The deeper the colour, the more federal money the recipients in that riding received per person. Striped pieces were won by a narrow margin; the stripes show the two leading parties.</p>
+   <p>Money is placed at the recipient's published address, which is not always where it is spent. National head offices, other governments and treaty settlements are left out.</p>
+   <p>Relief is real terrain, exaggerated so the Rockies, the Shield and the Appalachians read at a glance. Click any riding to fly to it; drag, pinch or scroll to move around.</p>
+   <p>This preview uses a November 2026 snapshot of the site's data. Timeline choices other than the default are shown for layout only, and departments filter contracts only.</p>
+  </div></section>
+ </div>
+</main>
+<footer class="wrap foot">Data: Government of Canada open data (grants, contributions and contracts over $10,000), Elections Canada, Statistics Canada, federal budget documents; terrain from public elevation tiles. Open Government Licence – Canada. The idea for this site came from <a href="https://ottawaspends.ca/">OttawaSpends</a>.</footer>
+<div class="toast" id="toast"></div>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+<script>
+{
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const money=v=>v>=1e9?'$'+(v/1e9).toFixed(1)+'B':v>=1e6?'$'+(v/1e6).toFixed(v>=1e8?0:1)+'M':v>=1e3?'$'+Math.round(v/1e3)+'K':'$'+Math.round(v);
+const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
+const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)};
+const PAGES=['Federal ridings','Budget by riding','By-election ridings','BC','AB','SK','MB','ON','QC','NB','PEI','NS','NL','Yukon','NWT','Nunavut','International','Sources'];
+$('#nav').innerHTML=PAGES.map((p,i)=>`<a href="#" ${i?'':'aria-current="page"'}>${p}</a>`).join('');
+$('#nav').addEventListener('click',e=>{if(e.target.closest('a')){e.preventDefault();toast('This preview shows the federal page; other pages get the same treatment.')}});
+
+/* ---------- directions and layout ---------- */
+const root=document.documentElement;
+const DEF={dir:'mag',cp:'right',side:['timeline','departments','colour','layers'],lower:['top','close','mega','about']};
+let L=Object.assign({},DEF,store.get('toc-layout',{}));
+function applyLayout(){
+ root.dataset.dir=L.dir;$$('#dirs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===L.dir));
+ const m=$('#root');m.classList.remove('ctl-left','ctl-top');if(L.cp!=='right')m.classList.add('ctl-'+L.cp);
+ $$('[data-cp]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cp===L.cp));
+ const all={};$$('.sec[data-sec]').forEach(s=>all[s.dataset.sec]=s);
+ const seen=new Set();
+ for(const [box,ids] of [['#side',L.side],['#lower',L.lower]])for(const id of ids)if(all[id]&&!seen.has(id)){$(box).appendChild(all[id]);seen.add(id)}
+ for(const id in all)if(!seen.has(id))(DEF.side.includes(id)?$('#side'):$('#lower')).appendChild(all[id]);
+ requestAnimationFrame(()=>{theme();resize()});
+}
+function saveLayout(){L.side=$$('#side>.sec').map(s=>s.dataset.sec);L.lower=$$('#lower>.sec').map(s=>s.dataset.sec);store.set('toc-layout',L)}
+$$('.sec[data-sec]').forEach(s=>{const h=document.createElement('div');h.className='handle';h.innerHTML='<button class="up" aria-label="Move up">↑</button><button class="dn" aria-label="Move down">↓</button><button class="grip" aria-label="Drag">⠿</button>';s.prepend(h)});
+document.addEventListener('click',e=>{
+ const b=e.target.closest('.handle button');if(!b||b.classList.contains('grip'))return;
+ const s=b.closest('.sec');
+ if(b.classList.contains('up')){if(s.previousElementSibling)s.parentNode.insertBefore(s,s.previousElementSibling);else if(s.parentNode.id==='lower')$('#side').appendChild(s)}
+ else{if(s.nextElementSibling)s.parentNode.insertBefore(s.nextElementSibling,s);else if(s.parentNode.id==='side')$('#lower').prepend(s)}
+ saveLayout();
+});
+if(window.Sortable)for(const id of ['side','lower'])Sortable.create(document.getElementById(id),{group:'secs',handle:'.grip',animation:160,onEnd:saveLayout});
+$('#dirs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;L.dir=b.dataset.d;store.set('toc-layout',L);applyLayout()});
+$$('[data-cp]').forEach(b=>b.onclick=()=>{L.cp=b.dataset.cp;store.set('toc-layout',L);applyLayout()});
+$('#arr').onclick=()=>{const on=document.body.classList.toggle('arranging');$('#arr').setAttribute('aria-pressed',on);$('#arr').textContent=on?'Done arranging':'Arrange sections'};
+$('#reset').onclick=()=>{L=JSON.parse(JSON.stringify(DEF));store.set('toc-layout',L);applyLayout();toast('Layout reset')};
+const NAMES={timeline:'Timeline',departments:'Departments',colour:'Map colour',layers:'Show on the map',top:'Most money per person',close:'Closest seats',mega:'Megacontracts',about:'How to read this map'};
+$('#copy').onclick=async()=>{saveLayout();const t=`Direction: ${{mag:'A Magazine',paper:'B Broadsheet',clay:'C Clay studio'}[L.dir]}\nControls: ${L.cp==='top'?'above map':L.cp}\nControl column: ${L.side.map(i=>NAMES[i]).join(', ')||'(empty)'}\nBelow the map: ${L.lower.map(i=>NAMES[i]).join(', ')||'(empty)'}`;
+ const c=$('#copybox');c.value=t;c.classList.add('on');try{await navigator.clipboard.writeText(t);toast('Layout copied. Paste it in the chat.')}catch(e){c.select();toast('Copy the text in the box and paste it in the chat.')}};
+
+/* ---------- map ---------- */
+const cv=$('#cv'),ctx=cv.getContext('2d'),box=$('#mapbox');
+const mobile=()=>innerWidth<=760;
+let D,R=[],byId={},land,other,lakes,urban,relief,grain,W=0,H=0,dpr=1,view={x:0,y:0,k:1},fitK=1,sel=null,hov=null,anim=null,moving=false;
+const opts={mc:'pc',dep:'',g:true,c:true,m:true,b:true,h:true};
+function dec(geo){const p=new Path2D();for(const poly of geo)for(const r of poly){let x=0,y=0;for(let i=0;i<r.length;i+=2){x+=r[i];y+=r[i+1];i?p.lineTo(x/10,y/10):p.moveTo(x/10,y/10)}p.closePath()}return p}
+const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
+const css=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
+const rgb=s=>{const m=s.match(/[\d.]+/g).map(Number);return m.slice(0,3)};
+const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
+const mix=(a,b,t)=>`rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',')})`;
+let C={};
+function theme(){C={sea:css('--sea'),other:css('--other'),clay:rgb(css('--clay')),ink:css('--ink'),bg:css('--bg')};const b=rgb(C.bg);C.dark=(b[0]+b[1]+b[2])<300;hatchCache={};need()}
+const pcol=p=>hex((D.parties[p]||D.parties.IND)[C.dark?'dark':'light']);
+let hatchCache={};
+function hatch(a,b){const k=a+b;if(hatchCache[k])return hatchCache[k];const c=document.createElement('canvas');c.width=c.height=14;const x=c.getContext('2d');x.fillStyle=a;x.fillRect(0,0,14,14);x.strokeStyle=b;x.lineWidth=4.5;x.beginPath();for(const o of [-14,0,14]){x.moveTo(o,14);x.lineTo(o+14,0)}x.stroke();return hatchCache[k]=ctx.createPattern(c,'repeat')}
+function metric(r){
+ if(opts.mc==='chg'){return r.cb>0?(r.c-r.cb)/r.cb:null}
+ let v=0;if(opts.dep){v=(D.depts[opts.dep]||{})[r.id]||0}else{if(opts.g)v+=r.g;if(opts.c)v+=r.c}
+ return v/Math.max(r.pop,1)}
+function recolor(){
+ const vals=R.map(r=>[r,metric(r)]).filter(a=>a[1]!=null).sort((a,b)=>a[1]-b[1]);
+ R.forEach(r=>r.t=0.08);vals.forEach(([r],i)=>r.t=0.12+0.88*(i/(vals.length-1||1))**0.9);
+ R.forEach(r=>{const pc=pcol(r.rp);r.fill=mix(C.clay,pc,r.t);if(r.close){const o=pcol(r.won===r.rp?r.ru:r.won);r.fill2=mix(C.clay,o,Math.max(.3,r.t*.8))}});
+ need()}
+function resize(){if(!D)return;const r=box.getBoundingClientRect();if(!r.width)return;const first=!W;dpr=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;fitK=Math.min(W/D.W,H/D.H)*1.02;if(first)home(true);need()}
+let raf=0;const need=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})};
+const sx=x=>(x-view.x)*view.k+W/2, sy=y=>(y-view.y)*view.k+H/2;
+function setT(ox=0,oy=0){const k=view.k*dpr;ctx.setTransform(k,0,0,k,(W/2-view.x*view.k+ox)*dpr,(H/2-view.y*view.k+oy)*dpr)}
+function draw(){
+ if(!D)return;const k=view.k;ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=C.sea;ctx.fillRect(0,0,cv.width,cv.height);
+ if(grain&&!moving){ctx.globalAlpha=C.dark?.05:.07;ctx.globalCompositeOperation='multiply';ctx.fillStyle=grain;ctx.fillRect(0,0,cv.width,cv.height);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1}
+ setT();ctx.fillStyle=C.other;ctx.fill(other);
+ // the clay slab casts a shadow on the table
+ ctx.save();ctx.shadowColor=C.dark?'rgba(0,0,0,.6)':'rgba(40,30,20,.35)';ctx.shadowBlur=14*dpr;ctx.shadowOffsetX=5*dpr;ctx.shadowOffsetY=8*dpr;ctx.fillStyle=mix(C.clay,[0,0,0],.05);ctx.fill(land);ctx.restore();
+ for(const r of R){ctx.fillStyle=r.fill;ctx.fill(r.p)}
+ if(opts.h)for(const r of R)if(r.close&&r.fill2){const p=hatch(r.fill,r.fill2);p.setTransform(new DOMMatrix().scale(1/k));ctx.fillStyle=p;ctx.fill(r.p)}
+ ctx.fillStyle=C.sea;ctx.fill(lakes);
+ if(relief){ctx.save();ctx.clip(land);ctx.globalCompositeOperation='overlay';ctx.globalAlpha=.9;ctx.drawImage(relief,0,0,D.W,D.H);ctx.restore()}
+ // grooves between pieces: a dark cut and a light lip
+ const lw=1/k;ctx.lineJoin='round';
+ setT(.8,.8);ctx.lineWidth=1.3*lw;ctx.strokeStyle=C.dark?'rgba(0,0,0,.55)':'rgba(60,40,25,.32)';ctx.stroke(allP);
+ setT(-.6,-.6);ctx.lineWidth=.9*lw;ctx.strokeStyle='rgba(255,255,255,.38)';ctx.stroke(allP);
+ setT();
+ if(k>fitK*9){ctx.setLineDash([4*lw,3*lw]);ctx.lineWidth=lw;ctx.strokeStyle=C.dark?'rgba(255,255,255,.35)':'rgba(0,0,0,.35)';ctx.stroke(urban);ctx.setLineDash([])}
+ // coast rim
+ setT(-1,-1);ctx.lineWidth=1.6*lw;ctx.strokeStyle='rgba(255,255,255,.5)';ctx.stroke(land);
+ setT(1.2,1.6);ctx.lineWidth=1.6*lw;ctx.strokeStyle='rgba(0,0,0,.25)';ctx.stroke(land);setT();
+ if(hov&&hov!==sel){ctx.lineWidth=2.2*lw;ctx.strokeStyle=C.ink;ctx.stroke(hov.p)}
+ if(sel){ // lift the chosen piece off the slab
+  ctx.save();setT(-3,-5);ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=12*dpr;ctx.shadowOffsetX=4*dpr;ctx.shadowOffsetY=7*dpr;ctx.fillStyle=sel.fill;ctx.fill(sel.p);ctx.restore();
+  ctx.save();setT(-3,-5);ctx.clip(sel.p);if(opts.h&&sel.close&&sel.fill2){const p=hatch(sel.fill,sel.fill2);p.setTransform(new DOMMatrix().scale(1/k));ctx.fillStyle=p;ctx.fill(sel.p)}
+  if(relief){ctx.globalCompositeOperation='overlay';ctx.drawImage(relief,0,0,D.W,D.H)}ctx.restore();
+  setT(-3,-5);ctx.lineWidth=3*lw;ctx.strokeStyle=C.ink;ctx.stroke(sel.p);setT()}
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ const ball=(x,y,r,col)=>{ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(x+r*.35,y+r*.7,r*.95,r*.45,0,0,7);ctx.fill();const g=ctx.createRadialGradient(x-r*.35,y-r*.4,r*.1,x,y,r);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.25,col);g.addColorStop(1,mix(hex(col),[0,0,0],.35));ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()};
+ const zs=Math.min(1.6,Math.max(.7,Math.sqrt(k/fitK)/1.4));
+ if(opts.b)for(const r of R)if(r.bsum){const x=sx(r.pt[0]),y=sy(r.pt[1]);if(x<-20||y<-20||x>W+20||y>H+20)continue;ball(x-6*zs,y,(3+Math.sqrt(r.bsum)/9)*zs,'#f2b705')}
+ if(opts.m)for(const r of R)if(r.mega.length){const x=sx(r.pt[0]),y=sy(r.pt[1]);if(x<-20||y<-20||x>W+20||y>H+20)continue;ball(x+6*zs,y-4*zs,(4+Math.sqrt(r.mega.reduce((a,m)=>a+m[0],0)/1e8)*2.2)*zs,'#7a1fa2')}
+ if(sel){const x=sx(sel.pt[0]),y=sy(sel.pt[1])-8;ctx.font='700 15px '+getComputedStyle(document.body).fontFamily;ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle=C.bg;ctx.strokeText(sel.name,x,y);ctx.fillStyle=C.ink;ctx.fillText(sel.name,x,y)}
+}
+let allP;
+function hit(px,py){setT();for(let i=R.length-1;i>=0;i--){const r=R[i];const b=r.bb;const x=(px-W/2)/view.k+view.x,y=(py-H/2)/view.k+view.y;if(x<b[0]||x>b[2]||y<b[1]||y>b[3])continue;if(ctx.isPointInPath(r.p,px*dpr,py*dpr))return r}return null}
+const ease=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2;
+function fly(x,y,k,ms=1200){
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches)ms=1;
+ const a={...view},d=Math.hypot(x-a.x,y-a.y)*Math.min(a.k,k)/Math.max(W,H),hop=Math.min(1.6,d*.9),t0=performance.now();moving=true;cancelAnimationFrame(anim);
+ const step=n=>{const t=Math.min(1,(n-t0)/ms),e=ease(t);view.x=a.x+(x-a.x)*e;view.y=a.y+(y-a.y)*e;view.k=Math.exp(Math.log(a.k)+(Math.log(k)-Math.log(a.k))*e-hop*Math.sin(Math.PI*e));draw();if(t<1)anim=requestAnimationFrame(step);else{moving=false;need()}};anim=requestAnimationFrame(step)}
+function flyTo(r){const b=r.bb,bw=b[2]-b[0],bh=b[3]-b[1];const usableH=mobile()?H*.5:H,usableW=mobile()?W:W-360;let k=Math.min(usableW/(bw*1.7),usableH/(bh*1.7));k=Math.max(fitK*1.2,Math.min(k,320));let cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;if(mobile())cy+=H*.22/k;else cx+=170/k;fly(cx,cy,k)}
+function select(r,go=true){sel=r;need();if(!r){$('#card').classList.remove('on');return}showCard(r);if(go)flyTo(r)}
+function rank(r){const s=[...R].sort((a,b)=>(b.g+b.c)/b.pop-(a.g+a.c)/a.pop);return s.indexOf(r)+1}
+function showCard(r){
+ const P=D.parties,pn=p=>(P[p]||{name:p}).name,pc=p=>`--pc:${(P[p]||P.IND)[C.dark?'dark':'light']}`;
+ const sh=Object.entries(r.sh).sort((a,b)=>b[1]-a[1]);
+ const tot=r.g+r.c;
+ $('#card').innerHTML=`<button class="x" aria-label="Close">×</button><h2>${esc(r.name)}</h2><p class="reg">${esc(r.reg)} · ${r.pop.toLocaleString()} people</p>
+ <div><span class="pty" style="${pc(r.rp)}">${esc(r.rep)}</span>, ${esc(pn(r.rp))}${r.close?'<span class="badge">Close race</span>':''}</div>
+ <div class="shares">${sh.map(([p,v])=>`<i style="width:${v}%;background:${(P[p]||P.IND)[C.dark?'dark':'light']}" title="${esc(pn(p))} ${v}%"></i>`).join('')}</div>
+ <div style="font-size:14px;color:var(--mute)">${esc(pn(r.won))} won by ${r.mv.toLocaleString()} vote${r.mv===1?'':'s'} (${(+r.mp).toFixed(1)} pts) over ${esc(pn(r.ru))}${r.rp!==r.won?`; the seat is now held by the ${esc(pn(r.rp))}`:''}.</div>
+ <dl class="kv"><dt>Grants since the election</dt><dd>${money(r.g)}</dd><dt>Contracts since the election</dt><dd>${money(r.c)}</dd><dt>Per person</dt><dd>${money(tot/r.pop)}</dd><dt>Rank of 343</dt><dd>${rank(r)}</dd></dl>
+ ${r.cd.length?`<h3>Top contracting departments</h3><ul>${r.cd.map(d=>`<li>${esc(d[0])}, ${money(d[1])}</li>`).join('')}</ul>`:''}
+ ${r.mega.length?`<h3>Megacontracts</h3><ul>${r.mega.map(m=>`<li>${money(m[0])}, ${esc(m[1])} (${esc(m[2])})</li>`).join('')}</ul>`:''}
+ ${r.bud.length?`<h3>Budget commitments naming this riding</h3><ul>${r.bud.map(b=>`<li><a href="${esc(b[3])}">${esc(b[1])}</a>: $${b[0]}M. ${esc(b[2].split('(')[0])}</li>`).join('')}</ul>`:''}`;
+ $('#card').classList.add('on');$('#card .x').onclick=()=>select(null)}
+// pointer: drag, pinch, wheel, click
+const pts=new Map();let downAt=null,pinch=null;
+cv.addEventListener('pointerdown',e=>{cv.setPointerCapture(e.pointerId);pts.set(e.pointerId,{x:e.offsetX,y:e.offsetY});cancelAnimationFrame(anim);moving=false;if(pts.size===1)downAt={x:e.offsetX,y:e.offsetY,vx:view.x,vy:view.y,t:Date.now()};if(pts.size===2){const [a,b]=[...pts.values()];pinch={d:Math.hypot(a.x-b.x,a.y-b.y),k:view.k};downAt=null}});
+cv.addEventListener('pointermove',e=>{
+ if(!pts.has(e.pointerId)){const r=hit(e.offsetX,e.offsetY);if(r!==hov){hov=r;cv.classList.toggle('hot',!!r);cv.title=r?r.name:'';need()}return}
+ pts.set(e.pointerId,{x:e.offsetX,y:e.offsetY});
+ if(pinch&&pts.size===2){const [a,b]=[...pts.values()];zoomAt((a.x+b.x)/2,(a.y+b.y)/2,pinch.k*Math.hypot(a.x-b.x,a.y-b.y)/pinch.d/view.k);return}
+ if(downAt){view.x=downAt.vx-(e.offsetX-downAt.x)/view.k;view.y=downAt.vy-(e.offsetY-downAt.y)/view.k;moving=true;need()}});
+const up=e=>{if(!pts.has(e.pointerId))return;pts.delete(e.pointerId);if(pts.size<2)pinch=null;
+ if(downAt&&pts.size===0){const moved=Math.hypot(e.offsetX-downAt.x,e.offsetY-downAt.y);if(moved<6&&Date.now()-downAt.t<500){const r=hit(e.offsetX,e.offsetY);select(r&&r!==sel?r:null,!!r)}downAt=null}moving=false;need()};
+cv.addEventListener('pointerup',up);cv.addEventListener('pointercancel',up);
+cv.addEventListener('pointerleave',()=>{if(hov){hov=null;need()}});
+function zoomAt(px,py,f){const nk=Math.max(fitK*.8,Math.min(400,view.k*f));const x=(px-W/2)/view.k+view.x,y=(py-H/2)/view.k+view.y;view.k=nk;view.x=x-(px-W/2)/nk;view.y=y-(py-H/2)/nk;need()}
+cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.offsetX,e.offsetY,Math.exp(-e.deltaY*(e.deltaMode?.05:.0016)))},{passive:false});
+$('#zin').onclick=()=>fly(view.x,view.y,Math.min(400,view.k*2),450);$('#zout').onclick=()=>fly(view.x,view.y,Math.max(fitK*.8,view.k/2),450);
+function home(now){const v={x:D.W*.55,y:D.H*.66,k:fitK*(mobile()?1.5:1.3)};if(now)view=v;else fly(v.x,v.y,v.k)}
+$('#zfit').onclick=()=>{select(null,false);home()};
+new ResizeObserver(()=>resize()).observe(box);
+matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{theme();recolor()});
+new MutationObserver(()=>{theme();recolor();if(sel)showCard(sel)}).observe(root,{attributes:true,attributeFilter:['data-theme','data-dir']});
+
+/* ---------- controls and stories ---------- */
+function controls(){
+ const tl=D.timeline,mx=Math.max(...tl.values);const ci=tl.months.indexOf(tl.complete);
+ $('#spark').innerHTML=tl.values.map((v,i)=>`<i class="${i>ci?'pale':''}" style="height:${Math.max(2,v/mx*100)}%" title="${tl.months[i]}: ${money(v)}"></i>`).join('');
+ const tots=Object.entries(D.depts).map(([d,o])=>[d,Object.values(o).reduce((a,b)=>a+b,0)]).sort((a,b)=>b[1]-a[1]);
+ const top5=tots.slice(0,5).map(t=>t[0]),rest=tots.slice(5).map(t=>t[0]).sort((a,b)=>a.localeCompare(b));
+ $('#dep').innerHTML=`<option value="">All departments</option><optgroup label="Top 5 by contract dollars">${top5.map(d=>`<option>${esc(d)}</option>`).join('')}</optgroup><optgroup label="All others, A to Z">${rest.map(d=>`<option>${esc(d)}</option>`).join('')}</optgroup>`;
+ $('#dep').onchange=e=>{opts.dep=e.target.value;$('#depnote').textContent=opts.dep?`Showing ${opts.dep} contracts only.`:'All departments.';recolor();legend()};
+ $$('[name=mc]').forEach(i=>i.onchange=()=>{opts.mc=i.value;recolor();legend()});
+ for(const [id,k] of [['lg','g'],['lc','c'],['lm','m'],['lb','b'],['lh','h']])$('#'+id).onchange=e=>{opts[k]=e.target.checked;if(k==='g'||k==='c')recolor();need();legend()};
+ $$('[name=tl]').forEach((i,n)=>i.onchange=()=>{if(n)toast('Preview shows since-election totals; the real build switches the data.')});
+ $('#rl').innerHTML=R.map(r=>`<option value="${esc(r.name)}">`).join('');
+ $('#srch').onchange=e=>{const v=e.target.value.toLowerCase();const r=R.find(r=>r.name.toLowerCase()===v)||R.find(r=>r.name.toLowerCase().includes(v));if(r){select(r);e.target.blur()}};
+ $('#chips').innerHTML=D.cities.map((c,i)=>`<button class="chip" data-i="${i}">${esc(c[0])}</button>`).join('');
+ $('#chips').onclick=e=>{const b=e.target.closest('.chip');if(!b)return;const c=D.cities[b.dataset.i];select(null,false);fly(c[1],c[2],Math.min(W,H)/(c[3]*2))};
+}
+function legend(){
+ const lp=['LPC','CPC','BQ','NDP','GPC'];
+ $('#legend').innerHTML=`<b style="font-size:13px;display:block;margin:4px 0">${opts.mc==='pc'?(opts.dep?'Contract $ per person':'Federal $ per person'):'Change in contract $ vs the year before'}</b>`+lp.map(p=>{const c=pcol(p);return `<div class="row"><i style="background:linear-gradient(90deg,${mix(C.clay,c,.12)},${mix(C.clay,c,1)})"></i>${esc(D.parties[p].name)}</div>`}).join('')+`<div class="row" style="color:var(--mute)">less → more</div>${opts.h?'<div class="row"><span class="hatch"></span>Close race, stripes in the two leading parties</div>':''}${opts.b?'<div class="row"><span style="width:12px;height:12px;border-radius:50%;background:#f2b705;display:inline-block"></span>Budget commitment</div>':''}${opts.m?'<div class="row"><span style="width:12px;height:12px;border-radius:50%;background:#7a1fa2;display:inline-block"></span>Megacontract</div>':''}`}
+function stories(){
+ const P=D.parties,pc=r=>`--pc:${(P[r.rp]||P.IND)[C.dark?'dark':'light']}`;
+ const per=[...R].map(r=>[r,(r.g+r.c)/r.pop]).sort((a,b)=>b[1]-a[1]).slice(0,10);const mx=per[0][1];
+ $('#top').innerHTML=per.map(([r,v])=>`<button data-id="${r.id}" style="${pc(r)}"><span class="nm">${esc(r.name)}</span><span class="v">${money(v)}</span><span class="b" style="width:${v/mx*100}%"></span></button>`).join('');
+ const cl=[...R].sort((a,b)=>a.mp-b.mp).slice(0,10);
+ $('#close').innerHTML=cl.map(r=>`<button data-id="${r.id}" style="${pc(r)}"><span class="nm">${esc(r.name)}</span><span class="v">${r.mv.toLocaleString()} votes</span><span class="b" style="width:${Math.max(3,r.mp/cl[9].mp*100)}%"></span></button>`).join('');
+ const mg=R.flatMap(r=>r.mega.map(m=>[r,m])).sort((a,b)=>b[1][0]-a[1][0]).slice(0,10);const mm=mg[0]?mg[0][1][0]:1;
+ $('#mega').innerHTML=mg.map(([r,m])=>`<button data-id="${r.id}" style="--pc:#7a1fa2"><span class="nm">${esc(m[1])}, ${esc(r.name)}</span><span class="v">${money(m[0])}</span><span class="b" style="width:${m[0]/mm*100}%"></span></button>`).join('')||'<p>None in this window.</p>';
+ $$('.bars').forEach(b=>b.onclick=e=>{const t=e.target.closest('button');if(t){select(byId[t.dataset.id]);box.scrollIntoView({behavior:'smooth',block:'center'})}});
+ // headline: close seats against the rest
+ const cs=R.filter(r=>r.close),os=R.filter(r=>!r.close),pp=a=>a.reduce((s,r)=>s+r.g+r.c,0)/a.reduce((s,r)=>s+r.pop,0);
+ const a=pp(cs),b=pp(os),tot=R.reduce((s,r)=>s+r.g+r.c,0);
+ $('#hl').textContent=a>b?`Close ridings drew ${money(a)} a person in federal money, safe seats ${money(b)}`:`Safe seats drew ${money(b)} a person in federal money, close ridings ${money(a)}`;
+ $('#deck').textContent=`Since the April 28, 2025 election, ${money(tot)} in federal grants and contracts has gone to recipients in Canada's 343 ridings. ${cs.length} seats were won by a narrow margin. Click any piece of the map to see who holds it and what it received.`;
+ $('#figs').innerHTML=`<div><b>${money(tot)}</b><span>grants and contracts placed</span></div><div><b>${cs.length}</b><span>close ridings</span></div><div><b>${R.filter(r=>r.mega.length).length}</b><span>ridings with megacontracts</span></div>`;
+}
+/* ---------- load ---------- */
+(async()=>{
+ try{
+  const [d,img]=await Promise.all([fetch('data.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src='relief.webp'})]);
+  D=d;relief=img;
+  R=D.ridings;allP=new Path2D();for(const r of R){r.p=dec(r.geo);delete r.geo;allP.addPath(r.p);byId[r.id]=r;r.bsum=r.bud.reduce((a,b)=>a+(+b[0]||0),0)}
+  land=dec(D.land);other=dec(D.other);lakes=dec(D.lakes);urban=dec(D.urban);
+  const g=document.createElement('canvas');g.width=g.height=128;const gx=g.getContext('2d');const im=gx.createImageData(128,128);let s=7;for(let i=0;i<im.data.length;i+=4){s=s*16807%2147483647;const v=200+(s%56);im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255}gx.putImageData(im,0,0);grain=ctx.createPattern(g,'repeat');
+  if(innerWidth<1100)$('#lgd').open=false;applyLayout();theme();recolor();controls();legend();stories();resize();
+ }catch(err){$('#hl').textContent='The map data did not load. Reload the page to try again.';console.error(err)}
+})();
+}
+</script>
+</body>
+</html>
