@@ -20,7 +20,7 @@ NAV = [{"href": "index.html", "label": "Federal ridings"}, {"href": "details.htm
        {"href": "saskatchewan.html", "label": "Saskatchewan"}, {"href": "manitoba.html", "label": "Manitoba"}, {"href": "ontario.html", "label": "Ontario"},
        {"href": "quebec.html", "label": "Quebec"}, {"href": "nb.html", "label": "New Brunswick"}, {"href": "pei.html", "label": "PEI"}, {"href": "ns.html", "label": "Nova Scotia"}, {"href": "nl.html", "label": "Newfoundland"},
        {"href": "yukon.html", "label": "Yukon"}, {"href": "nwt.html", "label": "NWT"}, {"href": "nunavut.html", "label": "Nunavut"},
-       {"href": "international.html", "label": "International"}]
+       {"href": "international.html", "label": "International"}, {"href": "https://trackingourcash.github.io/YYC/", "label": "Calgary"}]
 # The published Claude pages live at fixed links; the website uses relative ones.
 ARTIFACT_URLS = {"index.html": "https://claude.ai/artifact/J6Va83R2P7m4HKErD6KXgM", "alberta.html": "https://claude.ai/artifact/HniakFetDdXzVWcveb9zy9",
                  "bc.html": "https://claude.ai/artifact/1BU8kCqcxVtwsJpjAnXS7s", "saskatchewan.html": "https://claude.ai/artifact/P8kMKchyth4j5ykhcSXug6",
