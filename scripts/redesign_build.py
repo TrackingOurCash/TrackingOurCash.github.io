@@ -122,3 +122,19 @@ s=0.8*shade(hb,26)+0.6*shade(hbb,45)
 img=np.clip(128+s*150,0,255).astype(np.uint8)
 Image.fromarray(img).save(OUT+'relief.webp',quality=82)
 import os; print('relief',PW,PH,os.path.getsize(OUT+'relief.webp')//1024,'KB')
+# ---- latest spending feed (newest records first)
+import csv, gzip
+rows=[r for r in csv.DictReader(gzip.open('/home/user/trackingourcash.github.io/data/ledger/federal_grants_since_election.csv.gz','rt'))
+      if r['in_source']=='1' and not r['flag'] and r['riding'] and r['start']<='2026-12-10' and float(r['value'] or 0)>=25000]
+rows.sort(key=lambda r:(r['start'],float(r['value'])),reverse=True)
+lat=[dict(k='g',d=r['start'],v=round(float(r['value'])),who=r['recipient'],city=r['city'],prov=r['prov'],dept=r['dept'],what=(r['title'] if r['title'] and not r['title'].strip().isdigit() and len(r['title'])>6 else r['program'])[:160],prog=r['program'][:120],
+          rid=r['riding'],url=f"https://search.open.canada.ca/grants/record/{r['org']}%2C{r['ref']}%2Ccurrent") for r in rows[:45]]
+cs=[]
+for num,c in cr.items():
+    for t in c.get('top_contracts',[]):
+        if t.get('date','')<='2026-12-10' and not t.get('flag'):
+            cs.append(dict(k='c',d=t['date'],v=round(t['v']),who=t['who'],city=t.get('city',''),prov='',dept=t['dept'],what=t['desc'][:160],prog='',rid=num,url=''))
+cs.sort(key=lambda r:(r['d'],r['v']),reverse=True)
+lat=sorted(lat+cs[:25],key=lambda r:(r['d'],r['v']),reverse=True)
+data=json.loads(open(OUT+'data.json').read()); data['latest']=lat
+open(OUT+'data.json','w').write(json.dumps(data,separators=(',',':'),ensure_ascii=False)); print('latest',len(lat),lat[0]['d'],lat[-1]['d'])

@@ -124,6 +124,30 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
 .arranging .sec{outline:2px dashed #e0a800;outline-offset:2px}
 .arranging .side,.arranging .lower{min-height:90px;background:repeating-linear-gradient(45deg,transparent 0 10px,rgba(224,168,0,.08) 10px 20px)}
 .sortable-ghost{opacity:.35}
+.upper{display:grid;gap:14px;margin-bottom:18px}
+.upper:empty{display:none}
+.arranging .upper{display:grid;min-height:60px;background:repeating-linear-gradient(45deg,transparent 0 10px,rgba(224,168,0,.08) 10px 20px)}
+.arranging .upper:empty::before{content:"Drop a section here to put it above the map";font:500 14px Inter,sans-serif;color:#8a6d00;padding:18px}
+.lower .wide,.upper .sec{grid-column:1/-1}
+.fchips{display:flex;gap:6px;flex-wrap:wrap;margin:8px 0 12px}
+.fchips .chip[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
+.feed{display:grid;grid-template-columns:repeat(auto-fill,minmax(250px,1fr));gap:12px}
+.side .feed{grid-template-columns:minmax(0,1fr)}
+.item{display:grid;gap:4px;align-content:start;padding:12px 14px;border:1px solid var(--rule);border-radius:var(--rad);background:var(--bg);font-size:14px}
+.item .top{display:flex;justify-content:space-between;gap:8px;color:var(--mute);font-size:13px}
+.item .amt{font:700 26px/1.05 var(--disp);white-space:nowrap}
+.item .who{font-weight:700;font-size:15px;line-height:1.3}
+.item .what{color:var(--mute);display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden}
+.item .rid{background:none;border:0;padding:4px 0;text-align:left;cursor:pointer;font-size:14px;display:block;line-height:1.4}
+.item .rid:hover span{text-decoration:underline}
+.item .rid::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--pc);margin-right:6px}
+.item .acts{display:flex;gap:12px;align-items:center;margin-top:4px;font-size:13px}
+.item .acts button{background:none;border:1px solid var(--rule);border-radius:var(--rad);padding:6px 10px;cursor:pointer;min-height:32px}
+.kind{font:700 11px/1 var(--txt);padding:3px 6px;border-radius:4px;background:var(--panel);color:var(--ink)}
+.more{margin-top:12px;min-height:44px;padding:8px 16px;border:1px solid var(--ink);background:none;border-radius:var(--rad);cursor:pointer}
+[data-dir=clay] .item{border:0;box-shadow:0 4px 0 rgba(120,60,30,.12);background:var(--clay)}
+[data-dir=paper] .item{border:0;border-top:1px solid var(--ink);border-radius:0;background:none;padding-inline:0}
+[data-dir=paper] .feed{column-gap:24px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:8px;font:500 14px Inter,sans-serif;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 .copybox{display:none;width:100%;font:13px/1.4 ui-monospace,monospace;min-height:80px;margin-top:6px}
@@ -182,7 +206,7 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
  <button class="arr" id="arr" aria-pressed="false">Arrange sections</button>
 </div>
 <div class="arrbar" id="arrbar">
- <span>Drag a section by ⠿, or use ↑ ↓. You can move controls into the page and stories into the side column.</span>
+ <span>Drag a section by ⠿, or use ↑ ↓. Sections can go above the map, in the side column or below the map.</span>
  <b>Controls:</b><button data-cp="right">Right</button><button data-cp="left">Left</button><button data-cp="top">Above map</button>
  <button id="reset">Reset</button><button id="copy">Copy my layout</button>
  <textarea class="copybox" id="copybox" readonly aria-label="Your layout"></textarea>
@@ -198,6 +222,7 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
   <div><h1 id="hl">Loading the map…</h1></div>
   <div><p id="deck"></p><div class="figs" id="figs"></div></div>
  </section>
+ <div class="upper" id="upper"></div>
  <div class="stage">
   <div class="mapbox" id="mapbox">
    <canvas id="cv" aria-label="Clay relief map of federal ridings. Click a riding to fly to it."></canvas>
@@ -228,6 +253,10 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
   </div>
  </div>
  <div class="lower" id="lower">
+  <section class="sec wide" data-sec="latest"><h3>Latest spending</h3>
+   <p class="note lnote">The newest federal grants and contracts placed in a riding, newest first. The live site adds each day's new records as the government publishes them.</p>
+   <div class="fchips" id="lf" role="group" aria-label="Filter latest spending"><button class="chip" aria-pressed="true" data-f="all">All</button><button class="chip" aria-pressed="false" data-f="g">Grants</button><button class="chip" aria-pressed="false" data-f="c">Contracts</button><button class="chip" aria-pressed="false" data-f="big">$1M and up</button><button class="chip" aria-pressed="false" data-f="close">Close ridings</button></div>
+   <div class="feed" id="feed"></div><button class="more" id="lmore">Show more</button></section>
   <section class="sec" data-sec="money"><h3>Money per riding</h3><div class="bars" id="money"></div></section>
   <section class="sec" data-sec="top"><h3>Most money per person</h3><div class="bars" id="top"></div></section>
   <section class="sec" data-sec="close"><h3>The closest seats</h3><div class="bars" id="close"></div></section>
@@ -236,7 +265,7 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
    <p>Each riding is shown in the colour of its MP's party. The deeper the colour, the more federal money the recipients in that riding received per person. Striped pieces were won by a narrow margin; the stripes show the two leading parties.</p>
    <p>Money is placed at the recipient's published address, which is not always where it is spent. National head offices, other governments and treaty settlements are left out.</p>
    <p>Relief is real terrain, exaggerated so the Rockies, the Shield and the Appalachians read at a glance. Click any riding to fly to it; drag, pinch or scroll to move around.</p>
-   <p>This preview uses a November 2026 snapshot of the site's data. Timeline choices other than the default are shown for layout only, and departments filter contracts only.</p>
+   <p>This preview uses a November 2026 snapshot of the site's data. Latest spending runs to mid-November there. Timeline choices other than the default are shown for layout only, and departments filter contracts only.</p>
   </div></section>
  </div>
 </main>
@@ -256,7 +285,7 @@ $('#nav').addEventListener('click',e=>{if(e.target.closest('a')){e.preventDefaul
 
 /* ---------- directions and layout ---------- */
 const root=document.documentElement;
-const DEF={dir:'mag',cp:'right',side:['timeline','departments','colour','layers'],lower:['money','top','close','mega','about']};
+const DEF={dir:'mag',cp:'right',upper:[],side:['timeline','departments','colour','layers'],lower:['latest','money','top','close','mega','about']};
 let L=Object.assign({},DEF,store.get('toc-layout',{}));
 function applyLayout(){
  root.dataset.dir=L.dir;$$('#dirs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===L.dir));
@@ -264,26 +293,26 @@ function applyLayout(){
  $$('[data-cp]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cp===L.cp));
  const all={};$$('.sec[data-sec]').forEach(s=>all[s.dataset.sec]=s);
  const seen=new Set();
- for(const [box,ids] of [['#side',L.side],['#lower',L.lower]])for(const id of ids)if(all[id]&&!seen.has(id)){$(box).appendChild(all[id]);seen.add(id)}
- for(const id in all)if(!seen.has(id)){if(id==='money'&&seen.has('layers')){all.layers.before(all.money);continue}(DEF.side.includes(id)?$('#side'):$('#lower')).appendChild(all[id])}
+ for(const [box,ids] of [['#upper',L.upper||[]],['#side',L.side],['#lower',L.lower]])for(const id of ids)if(all[id]&&!seen.has(id)){$(box).appendChild(all[id]);seen.add(id)}
+ for(const id in all)if(!seen.has(id)){if(id==='money'&&seen.has('layers')){all.layers.before(all.money);continue}if(id==='latest'){$('#lower').prepend(all.latest);continue}(DEF.side.includes(id)?$('#side'):$('#lower')).appendChild(all[id])}
  requestAnimationFrame(()=>{theme();resize()});
 }
-function saveLayout(){L.side=$$('#side>.sec').map(s=>s.dataset.sec);L.lower=$$('#lower>.sec').map(s=>s.dataset.sec);store.set('toc-layout',L)}
+function saveLayout(){L.upper=$$('#upper>.sec').map(s=>s.dataset.sec);L.side=$$('#side>.sec').map(s=>s.dataset.sec);L.lower=$$('#lower>.sec').map(s=>s.dataset.sec);store.set('toc-layout',L)}
 $$('.sec[data-sec]').forEach(s=>{const h=document.createElement('div');h.className='handle';h.innerHTML='<button class="up" aria-label="Move up">↑</button><button class="dn" aria-label="Move down">↓</button><button class="grip" aria-label="Drag">⠿</button>';s.prepend(h)});
 document.addEventListener('click',e=>{
  const b=e.target.closest('.handle button');if(!b||b.classList.contains('grip'))return;
  const s=b.closest('.sec');
- if(b.classList.contains('up')){if(s.previousElementSibling)s.parentNode.insertBefore(s,s.previousElementSibling);else if(s.parentNode.id==='lower')$('#side').appendChild(s)}
- else{if(s.nextElementSibling)s.parentNode.insertBefore(s.nextElementSibling,s);else if(s.parentNode.id==='side')$('#lower').prepend(s)}
+ if(b.classList.contains('up')){if(s.previousElementSibling)s.parentNode.insertBefore(s,s.previousElementSibling);else if(s.parentNode.id==='lower')$('#side').appendChild(s);else if(s.parentNode.id==='side')$('#upper').appendChild(s)}
+ else{if(s.nextElementSibling)s.parentNode.insertBefore(s.nextElementSibling,s);else if(s.parentNode.id==='side')$('#lower').prepend(s);else if(s.parentNode.id==='upper')$('#side').prepend(s)}
  saveLayout();
 });
-if(window.Sortable)for(const id of ['side','lower'])Sortable.create(document.getElementById(id),{group:'secs',handle:'.grip',animation:160,onEnd:saveLayout});
+if(window.Sortable)for(const id of ['upper','side','lower'])Sortable.create(document.getElementById(id),{group:'secs',handle:'.grip',animation:160,onEnd:saveLayout});
 $('#dirs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b)return;L.dir=b.dataset.d;store.set('toc-layout',L);applyLayout()});
 $$('[data-cp]').forEach(b=>b.onclick=()=>{L.cp=b.dataset.cp;store.set('toc-layout',L);applyLayout()});
 $('#arr').onclick=()=>{const on=document.body.classList.toggle('arranging');$('#arr').setAttribute('aria-pressed',on);$('#arr').textContent=on?'Done arranging':'Arrange sections'};
 $('#reset').onclick=()=>{L=JSON.parse(JSON.stringify(DEF));store.set('toc-layout',L);applyLayout();toast('Layout reset')};
-const NAMES={timeline:'Timeline',departments:'Departments',colour:'Map colour',layers:'Show on the map',money:'Money per riding',top:'Most money per person',close:'Closest seats',mega:'Megacontracts',about:'How to read this map'};
-$('#copy').onclick=async()=>{saveLayout();const t=`Direction: ${{mag:'A Magazine',paper:'B Broadsheet',clay:'C Clay studio'}[L.dir]}\nControls: ${L.cp==='top'?'above map':L.cp}\nControl column: ${L.side.map(i=>NAMES[i]).join(', ')||'(empty)'}\nBelow the map: ${L.lower.map(i=>NAMES[i]).join(', ')||'(empty)'}`;
+const NAMES={timeline:'Timeline',departments:'Departments',colour:'Map colour',layers:'Show on the map',latest:'Latest spending',money:'Money per riding',top:'Most money per person',close:'Closest seats',mega:'Megacontracts',about:'How to read this map'};
+$('#copy').onclick=async()=>{saveLayout();const t=`Direction: ${{mag:'A Magazine',paper:'B Broadsheet',clay:'C Clay studio'}[L.dir]}\nControls: ${L.cp==='top'?'above map':L.cp}\nAbove the map: ${(L.upper||[]).map(i=>NAMES[i]).join(', ')||'(nothing)'}\nControl column: ${L.side.map(i=>NAMES[i]).join(', ')||'(empty)'}\nBelow the map: ${L.lower.map(i=>NAMES[i]).join(', ')||'(empty)'}`;
  const c=$('#copybox');c.value=t;c.classList.add('on');try{await navigator.clipboard.writeText(t);toast('Layout copied. Paste it in the chat.')}catch(e){c.select();toast('Copy the text in the box and paste it in the chat.')}};
 
 /* ---------- map ---------- */
@@ -389,7 +418,7 @@ function home(now){const v={x:D.W*.55,y:D.H*.66,k:fitK*(mobile()?1.5:1.3)};if(no
 $('#zfit').onclick=()=>{select(null,false);home()};
 new ResizeObserver(()=>resize()).observe(box);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{theme();recolor()});
-new MutationObserver(()=>{theme();recolor();if(sel)showCard(sel)}).observe(root,{attributes:true,attributeFilter:['data-theme','data-dir']});
+new MutationObserver(()=>{theme();recolor();if(sel)showCard(sel);if(D)feed()}).observe(root,{attributes:true,attributeFilter:['data-theme','data-dir']});
 
 /* ---------- controls and stories ---------- */
 function controls(){
@@ -428,6 +457,29 @@ function stories(){
  $('#deck').textContent=`Since the April 28, 2025 election, ${money(tot)} in federal grants and contracts has gone to recipients in Canada's 343 ridings. ${cs.length} seats were won by a narrow margin. Click any riding on the map to see who holds it and what it received.`;
  $('#figs').innerHTML=`<div><b>${money(tot)}</b><span>grants and contracts placed</span></div><div><b>${cs.length}</b><span>close ridings</span></div><div><b>${R.filter(r=>r.mega.length).length}</b><span>ridings with megacontracts</span></div>`;
 }
+
+/* ---------- latest spending ---------- */
+let lf='all',lshow=innerWidth<=760?4:8;
+const fdate=d=>new Date(d+'T12:00:00').toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric'});
+function postText(x,r){const P=D.parties,pn=p=>(P[p]||{name:p}).name;
+ const where=[x.city,x.prov].filter(Boolean).join(', ');
+ let t=`${money(x.v)} ${x.k==='g'?'grant':'contract'} from ${x.dept} to ${x.who}${where?` (${where})`:''}`;
+ const tail=`\nRiding: ${r.name}, held by ${r.rep} (${pn(r.rp)})${r.close?`, won by ${r.mv.toLocaleString()} vote${r.mv===1?'':'s'}`:''}.${x.url?'\n'+x.url:''}`;
+ const room=270-t.length-tail.length-6; if(x.what&&room>20)t+=`: "${x.what.length>room?x.what.slice(0,room-1)+'…':x.what}"`;
+ return t+tail}
+function feed(){
+ const P=D.parties;let L2=D.latest.filter(x=>byId[x.rid]);
+ if(lf==='g'||lf==='c')L2=L2.filter(x=>x.k===lf);if(lf==='big')L2=L2.filter(x=>x.v>=1e6);if(lf==='close')L2=L2.filter(x=>byId[x.rid].close);
+ $('#feed').innerHTML=L2.slice(0,lshow).map((x,i)=>{const r=byId[x.rid];return `<article class="item"><div class="top"><span>${fdate(x.d)}</span><span class="kind">${x.k==='g'?'Grant':'Contract'}</span></div>
+  <div class="amt">${money(x.v)}</div><div class="who">${esc(x.who)}</div><div class="what">${esc(x.what)}</div><div style="font-size:13px">${esc(x.dept)}</div>
+  <button class="rid" data-id="${r.id}" style="--pc:${(P[r.rp]||P.IND)[C.dark?'dark':'light']}"><span>${esc(r.name)}</span>· ${esc(r.rep)}${r.close?'<span class="badge">Close</span>':''}</button>
+  <div class="acts">${x.url?`<a href="${esc(x.url)}">Source record</a>`:''}<button data-post="${D.latest.indexOf(x)}">Copy as post</button></div></article>`}).join('')||'<p>No records match.</p>';
+ $('#lmore').style.display=L2.length>lshow?'':'none'}
+$('#lf').onclick=e=>{const b=e.target.closest('button');if(!b)return;lf=b.dataset.f;lshow=innerWidth<=760?4:8;$$('#lf button').forEach(x=>x.setAttribute('aria-pressed',x===b));feed()};
+$('#lmore').onclick=()=>{lshow+=12;feed()};
+$('#feed').onclick=async e=>{const r=e.target.closest('.rid');if(r){select(byId[r.dataset.id]);box.scrollIntoView({behavior:'smooth',block:'center'});return}
+ const p=e.target.closest('[data-post]');if(!p)return;const x=D.latest[p.dataset.post];const t=postText(x,byId[x.rid]);
+ try{await navigator.clipboard.writeText(t);toast('Post text copied')}catch(err){const ta=document.createElement('textarea');ta.value=t;ta.rows=5;ta.style.cssText='width:100%;font-size:13px';ta.readOnly=true;p.closest('.item').appendChild(ta);ta.select();toast('Select and copy the text below the card')}};
 /* ---------- load ---------- */
 (async()=>{
  try{
@@ -436,7 +488,7 @@ function stories(){
   R=D.ridings;allP=new Path2D();for(const r of R){r.p=dec(r.geo);delete r.geo;allP.addPath(r.p);byId[r.id]=r;r.bsum=r.bud.reduce((a,b)=>a+(+b[0]||0),0)}
   land=dec(D.land);other=dec(D.other);lakes=dec(D.lakes);urban=dec(D.urban);
   const g=document.createElement('canvas');g.width=g.height=128;const gx=g.getContext('2d');const im=gx.createImageData(128,128);let s=7;for(let i=0;i<im.data.length;i+=4){s=s*16807%2147483647;const v=200+(s%56);im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255}gx.putImageData(im,0,0);grain=ctx.createPattern(g,'repeat');
-  if(innerWidth<1100)$('#lgd').open=false;applyLayout();theme();recolor();controls();legend();stories();resize();
+  if(innerWidth<1100)$('#lgd').open=false;applyLayout();theme();recolor();controls();legend();stories();feed();resize();
  }catch(err){$('#hl').textContent='The map data did not load. Reload the page to try again.';console.error(err)}
 })();
 }
