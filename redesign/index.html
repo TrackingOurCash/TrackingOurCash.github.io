@@ -299,7 +299,8 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
     <label class="tog">Contracts <input type="checkbox" id="lc" checked></label>
     <label class="tog">Megacontracts ($100M+) <input type="checkbox" id="lm" checked></label>
     <label class="tog">Budget commitments (dots) <input type="checkbox" id="lb" checked></label>
-    <label class="tog">Close-race hatching <input type="checkbox" id="lh" checked></label></section>
+    <label class="tog">Close-race hatching <input type="checkbox" id="lh" checked></label>
+    <label class="tog">Stop-motion wobble <input type="checkbox" id="lw"></label></section>
   </div>
  </div>
  <div class="lower" id="lower">
@@ -411,6 +412,39 @@ function resize(){if(!D)return;const r=box.getBoundingClientRect();if(!r.width)r
 let raf=0;const need=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})};
 const sx=x=>(x-view.x)*view.k+W/2, sy=y=>(y-view.y)*view.k+H/2;
 function setT(ox=0,oy=0){const k=view.k*dpr;ctx.setTransform(k,0,0,k,(W/2-view.x*view.k+ox)*dpr,(H/2-view.y*view.k+oy)*dpr)}
+
+/* clay animation: puffy plasticine pieces (blurred height mask lit from the top-left), thumbprints, and a stop-motion "boil" */
+const EM={m:document.createElement('canvas'),b:document.createElement('canvas'),s:document.createElement('canvas')};
+let boil=0,boilOn=!matchMedia('(prefers-reduced-motion: reduce)').matches,flying=false;
+function emboss(){
+ const w=cv.width,h=cv.height;for(const c of Object.values(EM))if(c.width!==w||c.height!==h){c.width=w;c.height=h}
+ const m=EM.m.getContext('2d'),b=EM.b.getContext('2d'),s=EM.s.getContext('2d'),k=view.k*dpr,T=[k,0,0,k,(W/2-view.x*view.k)*dpr,(H/2-view.y*view.k)*dpr];
+ m.setTransform(1,0,0,1,0,0);m.clearRect(0,0,w,h);m.setTransform(...T);m.fillStyle='#fff';m.fill(land);
+ m.globalCompositeOperation='destination-out';m.lineJoin='round';m.lineWidth=5*dpr/k;m.stroke(allP);m.fill(lakes);m.globalCompositeOperation='source-over';
+ const bl=Math.max(5,11*dpr);b.setTransform(1,0,0,1,0,0);b.clearRect(0,0,w,h);b.filter=`blur(${bl}px)`;b.drawImage(EM.m,0,0);b.filter='none';
+ const j=boilOn?[[0,0],[.5,-.4],[-.3,.5],[.4,.3]][boil%4]:[0,0],d=6*dpr;
+ const pass=(dx,dy,col,a,op)=>{s.setTransform(1,0,0,1,0,0);s.globalCompositeOperation='source-over';s.clearRect(0,0,w,h);s.drawImage(EM.b,0,0);
+  s.globalCompositeOperation='destination-out';s.drawImage(EM.b,dx,dy);s.globalCompositeOperation='source-in';s.fillStyle=col;s.fillRect(0,0,w,h);
+  ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=a;ctx.globalCompositeOperation=op;ctx.drawImage(EM.s,0,0);ctx.restore()};
+ pass(-d+j[0]*dpr,-d+j[1]*dpr,C.dark?'#000':'#3a2416',C.dark?.85:.75,"multiply");
+ pass(d+j[1]*dpr,d+j[0]*dpr,"#fff",C.dark?.4:.85,"screen");
+ // a soft sheen on the crown of each piece
+ ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='soft-light';ctx.globalAlpha=.35;ctx.drawImage(EM.b,-1.5*dpr,-1.5*dpr);ctx.restore()}
+let thumb;
+function thumbs(){ // fingerprints and tool marks, drawn once into a tile
+ const c=document.createElement('canvas');c.width=c.height=320;const x=c.getContext('2d');let sd=11;const rnd=()=>(sd=sd*16807%2147483647)/2147483647;
+ x.lineCap='round';
+ for(let n=0;n<9;n++){const cx=rnd()*320,cy=rnd()*320,rx=14+rnd()*16,ry=rx*(.6+rnd()*.25),rot=rnd()*3;x.save();x.translate(cx,cy);x.rotate(rot);
+  for(let i=1;i<9;i++){x.strokeStyle=`rgba(0,0,0,${.05+rnd()*.05})`;x.lineWidth=1.1;x.beginPath();const a0=rnd()*1.5,a1=a0+2.2+rnd()*2.5;x.ellipse(0,0,rx*i/8,ry*i/8,0,a0,a1);x.stroke();
+   x.strokeStyle='rgba(255,255,255,.07)';x.beginPath();x.ellipse(.8,.8,rx*i/8,ry*i/8,0,a0,a1);x.stroke()}x.restore()}
+ for(let n=0;n<26;n++){const cx=rnd()*320,cy=rnd()*320,l=8+rnd()*26,a=rnd()*3;x.strokeStyle=`rgba(0,0,0,${.04+rnd()*.05})`;x.lineWidth=1+rnd()*2;x.beginPath();x.moveTo(cx,cy);x.quadraticCurveTo(cx+Math.cos(a)*l*.6+4,cy+Math.sin(a)*l*.6-4,cx+Math.cos(a)*l,cy+Math.sin(a)*l);x.stroke()}
+ for(let n=0;n<240;n++){x.fillStyle=rnd()<.5?'rgba(0,0,0,.06)':'rgba(255,255,255,.08)';x.beginPath();x.arc(rnd()*320,rnd()*320,.6+rnd()*1.4,0,7);x.fill()}
+ return c}
+window.CLAYTEX=()=>thumb||(thumb=thumbs());
+let mapSeen=true;new IntersectionObserver(es=>{mapSeen=es[0].isIntersecting}).observe(document.getElementById('cv'));
+setInterval(()=>{if(boilOn&&mapSeen&&!moving&&!flying&&!document.hidden&&D){boil++;need()}},220);
+addEventListener('DOMContentLoaded',()=>{});
+setTimeout(()=>{const t=document.getElementById('lw');if(t){t.checked=boilOn;t.onchange=()=>{boilOn=t.checked;need()}}},0);
 function draw(){
  if(!D)return;const k=view.k;ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=C.sea;ctx.fillRect(0,0,cv.width,cv.height);
  if(grain&&!moving){ctx.globalAlpha=C.dark?.05:.07;ctx.globalCompositeOperation='multiply';ctx.fillStyle=grain;ctx.fillRect(0,0,cv.width,cv.height);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1}
@@ -421,6 +455,8 @@ function draw(){
  if(opts.h)for(const r of R)if(r.close&&r.fill2){const p=hatch(r.fill,r.fill2);p.setTransform(new DOMMatrix().scale(1/k));ctx.fillStyle=p;ctx.fill(r.p)}
  ctx.fillStyle=C.sea;ctx.fill(lakes);
  if(relief){ctx.save();ctx.clip(land);ctx.globalCompositeOperation='overlay';ctx.globalAlpha=.9;ctx.drawImage(relief,0,0,D.W,D.H);ctx.restore()}
+ if(!moving)try{emboss()}catch(e){}
+ if(!moving){const tp=ctx.createPattern(CLAYTEX(),'repeat');const o=boilOn?[[0,0],[37,11],[13,29],[29,41]][boil%4]:[0,0];tp.setTransform(new DOMMatrix().translate(o[0],o[1]).scale(dpr));ctx.save();ctx.setTransform(1,0,0,1,0,0);ctx.fillStyle=tp;ctx.globalAlpha=C.dark?.5:.8;ctx.fillRect(0,0,cv.width,cv.height);ctx.restore();setT()}
  // grooves between pieces: a dark cut and a light lip
  const lw=1/k;ctx.lineJoin='round';
  setT(.8,.8);ctx.lineWidth=1.3*lw;ctx.strokeStyle=C.dark?'rgba(0,0,0,.55)':'rgba(60,40,25,.32)';ctx.stroke(allP);
@@ -456,8 +492,8 @@ function hit(px,py){setT();for(let i=R.length-1;i>=0;i--){const r=R[i];const b=r
 const ease=t=>t<.5?4*t*t*t:1-(-2*t+2)**3/2;
 function fly(x,y,k,ms=1200){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)ms=1;
- const a={...view},d=Math.hypot(x-a.x,y-a.y)*Math.min(a.k,k)/Math.max(W,H),hop=Math.min(1.6,d*.9),t0=performance.now();moving=true;cancelAnimationFrame(anim);
- const step=n=>{const t=Math.min(1,(n-t0)/ms),e=ease(t);view.x=a.x+(x-a.x)*e;view.y=a.y+(y-a.y)*e;view.k=Math.exp(Math.log(a.k)+(Math.log(k)-Math.log(a.k))*e-hop*Math.sin(Math.PI*e));draw();if(t<1)anim=requestAnimationFrame(step);else{moving=false;need()}};anim=requestAnimationFrame(step)}
+ const a={...view},d=Math.hypot(x-a.x,y-a.y)*Math.min(a.k,k)/Math.max(W,H),hop=Math.min(1.6,d*.9),t0=performance.now();flying=true;cancelAnimationFrame(anim);let last=-1e9;
+ const step=n=>{if(n-last<1000/12&&n-t0<ms){anim=requestAnimationFrame(step);return}last=n;boil++;const t=Math.min(1,(n-t0)/ms),e=ease(t);view.x=a.x+(x-a.x)*e;view.y=a.y+(y-a.y)*e;view.k=Math.exp(Math.log(a.k)+(Math.log(k)-Math.log(a.k))*e-hop*Math.sin(Math.PI*e));draw();if(t<1)anim=requestAnimationFrame(step);else{flying=false;need()}};anim=requestAnimationFrame(step)}
 function flyTo(r){const b=r.bb,bw=b[2]-b[0],bh=b[3]-b[1];const usableH=mobile()?H*.5:H,usableW=mobile()?W:W-360;let k=Math.min(usableW/(bw*1.7),usableH/(bh*1.7));k=Math.max(fitK*1.2,Math.min(k,320));let cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;if(mobile())cy+=H*.22/k;else cx+=170/k;fly(cx,cy,k)}
 function select(r,go=true){sel=r;need();if(!r){$('#card').classList.remove('on');return}showCard(r);if(go)flyTo(r)}
 function rank(r){const s=[...R].sort((a,b)=>(b.g+b.c)-(a.g+a.c));return s.indexOf(r)+1}
@@ -625,7 +661,7 @@ const REF=[ // height m, label, kind
 let view={lv:Math.log(.2),lh:Math.log(BILL)},anim=null;
 function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
 function size(){const r=cv.getBoundingClientRect();dpr=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;draw()}
-function clay(path,c1,c2,shadow=true){ctx.save();if(shadow){ctx.shadowColor='rgba(40,25,10,.28)';ctx.shadowBlur=10;ctx.shadowOffsetX=4;ctx.shadowOffsetY=5}const b=path.b;const g=ctx.createLinearGradient(b[0],b[1],b[2],b[3]);g.addColorStop(0,c1);g.addColorStop(1,c2);ctx.fillStyle=g;ctx.fill(path.p);ctx.restore();ctx.save();ctx.strokeStyle='rgba(60,35,15,.25)';ctx.lineWidth=1.2;ctx.stroke(path.p);ctx.restore()}
+function clay(path,c1,c2,shadow=true){ctx.save();if(shadow){ctx.shadowColor='rgba(40,25,10,.28)';ctx.shadowBlur=10;ctx.shadowOffsetX=4;ctx.shadowOffsetY=5}const b=path.b;const g=ctx.createLinearGradient(b[0],b[1],b[2],b[3]);g.addColorStop(0,c1);g.addColorStop(1,c2);ctx.fillStyle=g;ctx.fill(path.p);ctx.restore();if(window.CLAYTEX){ctx.save();ctx.clip(path.p);ctx.fillStyle=ctx.createPattern(CLAYTEX(),'repeat');ctx.fillRect(0,0,W,H);ctx.restore()}ctx.save();ctx.strokeStyle='rgba(60,35,15,.25)';ctx.lineWidth=1.2;ctx.stroke(path.p);ctx.restore()}
 function P(fn,b){const p=new Path2D();fn(p);return{p,b}}
 function rr(p,x,y,w,h,r){r=Math.min(r,w/2,h/2);p.roundRect?p.roundRect(x,y,w,h,r):p.rect(x,y,w,h)}
 function bill(x,y,w,rot){ctx.save();ctx.translate(x,y);ctx.rotate(rot);const h=w*.458;clay(P(p=>rr(p,-w/2,-h/2,w,h,w*.06),[-w/2,-h/2,w/2,h/2]),'#d9a877','#9a6a43');ctx.fillStyle='rgba(255,240,220,.55)';ctx.beginPath();ctx.arc(w*.22,0,h*.28,0,7);ctx.fill();ctx.fillStyle='#5d3a1f';ctx.font=`800 ${h*.3}px Inter,sans-serif`;ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('100',-w*.42,-h*.22);ctx.font=`800 ${h*.36}px Inter,sans-serif`;ctx.fillText('$',w*.17,h*.02);ctx.restore()}
@@ -679,7 +715,7 @@ function tween(v){const h=v/100*BILL,near=REF.filter(r=>r.k!=='line'&&r.k!=='iss
  if(v<=1000){view=to;draw();return}
  if(matchMedia('(prefers-reduced-motion: reduce)').matches){view=to;draw();return}
  const t0=performance.now(),D=900;cancelAnimationFrame(anim);
- const f=t=>{const k=Math.min(1,(t-t0)/D),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;view={lv:from.lv+(to.lv-from.lv)*e,lh:from.lh+(to.lh-from.lh)*e};draw();if(k<1)anim=requestAnimationFrame(f)};anim=requestAnimationFrame(f)}
+ let lastF=-1e9;const f=t=>{if(t-lastF<1000/12&&t-t0<D){anim=requestAnimationFrame(f);return}lastF=t;const k=Math.min(1,(t-t0)/D),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;view={lv:from.lv+(to.lv-from.lv)*e,lh:from.lh+(to.lh-from.lh)*e};draw();if(k<1)anim=requestAnimationFrame(f)};anim=requestAnimationFrame(f)}
 function showCustom(w){custom={v:w.v};cur=0;steps();tween(w.v);$('#sccap').innerHTML=`<b>${esc(w.amt)}</b> · ${esc(w.n)}${w.vl?', stacked at '+esc(w.vl):''}. As $100 bills: <b>${len(w.v/100*BILL)}</b> tall.`}
 new ResizeObserver(size).observe($('#scv'));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
@@ -707,7 +743,7 @@ const DD={
   src:'Budget 2026, Annex 1, Table A1.8 (public debt charges). Health transfer: Department of Finance, major federal transfers. Per person: PBO review of Budget 2026.'}};
 let dm='cash';const dcv=$('#dcv'),dx=dcv.getContext('2d');let DW=0,DH=0;
 function dsize(){const r=dcv.getBoundingClientRect();DW=r.width;DH=r.height;dcv.width=DW*dpr;dcv.height=DH*dpr;ddraw()}
-function dclay(x,y,w,h,c,rad){if(h<1)return;dx.save();dx.shadowColor='rgba(40,25,10,.25)';dx.shadowBlur=8;dx.shadowOffsetX=3;dx.shadowOffsetY=4;const g=dx.createLinearGradient(x,0,x+w,0);g.addColorStop(0,c[0]);g.addColorStop(1,c[1]);dx.fillStyle=g;dx.beginPath();dx.roundRect?dx.roundRect(x,y,w,h,rad):dx.rect(x,y,w,h);dx.fill();dx.restore();dx.save();dx.fillStyle='rgba(255,255,255,.25)';dx.fillRect(x+w*.12,y+3,w*.1,Math.max(0,h-6));dx.restore()}
+function dclay(x,y,w,h,c,rad){if(h<1)return;dx.save();dx.shadowColor='rgba(40,25,10,.25)';dx.shadowBlur=8;dx.shadowOffsetX=3;dx.shadowOffsetY=4;const g=dx.createLinearGradient(x,0,x+w,0);g.addColorStop(0,c[0]);g.addColorStop(1,c[1]);dx.fillStyle=g;dx.beginPath();dx.roundRect?dx.roundRect(x,y,w,h,rad):dx.rect(x,y,w,h);dx.fill();dx.restore();if(window.CLAYTEX){dx.save();dx.beginPath();dx.roundRect?dx.roundRect(x,y,w,h,rad):dx.rect(x,y,w,h);dx.clip();dx.fillStyle=dx.createPattern(CLAYTEX(),'repeat');dx.fillRect(x,y,w,h);dx.restore()}dx.save();dx.fillStyle='rgba(255,255,255,.25)';dx.fillRect(x+w*.12,y+3,w*.1,Math.max(0,h-6));dx.restore()}
 function ddraw(){if(!DW)return;const D2=DD[dm],ink=getComputedStyle($('[data-sec=debt] h3')).color,mute=getComputedStyle($('[data-sec=debt] .note')).color;
  dx.setTransform(dpr,0,0,dpr,0,0);dx.clearRect(0,0,DW,DH);
  const n=D2.yrs.length,L=44,Rr=12,T=34,B=40,cw=(DW-L-Rr)/n,bw=Math.min(cw*.6,90);
