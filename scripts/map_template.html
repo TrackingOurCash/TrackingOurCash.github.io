@@ -242,6 +242,7 @@ tbody tr.sel td { border-bottom-color: var(--focus); }
 .ctlname { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .seg.toggles button[aria-pressed="false"] { opacity: .75; }
 .seg.toggles button[aria-pressed="true"]::before { content: "✓ "; }
+.freshav{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font-weight:800;font-size:13px;margin-right:6px;vertical-align:middle}
 </style>
 
 <div class="wrap">
@@ -1610,7 +1611,7 @@ if (D.fresh && D.fresh.length) {
   };
   const hl = t => e(t).replace(/(^|[\s.,(])(@[A-Za-z0-9_]{1,15})/g, '$1<b style="color:var(--focus)">$2</b>').replace(/\$[\d,]+/, m => `<b>${m}</b>`);
   document.getElementById("freshList").innerHTML = D.fresh.map(f => { const r = R[f.riding] || {}; const u = recordUrl(f);
-    return `<li><span class="muted">${e(f.seen)} · ${fmt$(f.v)}</span><br>${hl(postText(f))}<br>
+    return `<li><span class="freshav" aria-hidden="true" style="background:var(${PVAR[r.rep_party || r.party_won]})">$</span><span class="muted">${e(f.seen)} · ${fmt$(f.v)}</span><br>${hl(postText(f))}<br>
       <a href="#" data-fresh="${e(f.riding)}">${e(r.name || f.riding)}</a>${r.close ? ' <span class="tag">close</span>' : ""}${u ? ` · <a href="${e(u)}" target="_blank" rel="noopener">source record</a>` : ""}
       <button type="button" class="linkbtn" data-post="${D.fresh.indexOf(f)}">Copy post</button></li>`; }).join("");
   document.getElementById("freshList").onclick = async ev => {

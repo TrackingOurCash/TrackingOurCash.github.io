@@ -489,7 +489,7 @@ function feed(){
  const P=D.parties;let L2=D.latest.filter(x=>byId[x.rid]);
  if(lf==='g'||lf==='c')L2=L2.filter(x=>x.k===lf);if(lf==='big')L2=L2.filter(x=>x.v>=1e6);if(lf==='close')L2=L2.filter(x=>byId[x.rid].close);
  const hl=t=>esc(t).replace(/(^|[\s.,(])(@[A-Za-z0-9_]{1,15})/g,'$1<span class="at">$2</span>').replace(/\$[\d,]+/,m=>`<b>${m}</b>`).replace(/#TrackingOurCash/,'<span class="at">#TrackingOurCash</span>');
- $('#feed').innerHTML=L2.slice(0,lshow).map(x=>{const r=byId[x.rid];return `<article class="post"><div class="av" aria-hidden="true">$</div><div>
+ $('#feed').innerHTML=L2.slice(0,lshow).map(x=>{const r=byId[x.rid];const pc=(D.parties[r.rp]||D.parties.IND)[C.dark?'dark':'light'];return `<article class="post"><div class="av" aria-hidden="true" style="background:${pc}" title="${esc((D.parties[r.rp]||D.parties.IND).name)} MP">$</div><div>
   <div class="ph"><b>TrackingOurCash</b><span>${fdate(x.d)}</span><span class="kind">${x.k==='g'?'Grant':'Contract'}</span></div>
   <p class="pt">${hl(postText(x,r))}</p>
   <div class="acts"><button class="rid" data-id="${r.id}" style="--pc:${(D.parties[r.rp]||D.parties.IND)[C.dark?'dark':'light']}"><span>${esc(r.name)}</span></button>${r.close?'<span class="badge">Close</span>':''}${x.url?`<a href="${esc(x.url)}">Source record</a>`:''}<button data-post="${D.latest.indexOf(x)}">Copy post</button></div></div></article>`}).join('')||'<p>No records match.</p>';
