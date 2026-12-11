@@ -1,0 +1,70 @@
+name: Watch for newly published grants
+
+# The government publishes new grant records whenever departments upload them, and GitHub often starts the
+# daily schedule hours late. This light job checks the federal grants file every hour (a few kilobytes,
+# no download) and starts the full refresh as soon as the file has changed, so new grants reach the site
+# within about an hour of being published. It also starts the refresh if none has finished in 24 hours.
+
+on:
+  schedule:
+    - cron: "7 * * * *"   # hourly at :07
+  workflow_dispatch:
+
+permissions:
+  actions: write   # start the refresh workflow
+  contents: read
+
+concurrency:
+  group: watch
+  cancel-in-progress: false
+
+jobs:
+  watch:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    env:
+      GH_TOKEN: ${{ github.token }}
+      PKG: https://open.canada.ca/data/api/3/action/package_show?id=432527ab-7aac-45b5-81d6-7597107a7013
+      RES: 1d15a62f-5656-49ad-8c88-f40ce689d831
+      CSV: https://open.canada.ca/data/dataset/432527ab-7aac-45b5-81d6-7597107a7013/resource/1d15a62f-5656-49ad-8c88-f40ce689d831/download/grants.csv
+    steps:
+      - name: Restore the last stamp
+        uses: actions/cache/restore@v4
+        with:
+          path: stamp.txt
+          key: grants-stamp-${{ github.run_id }}
+          restore-keys: grants-stamp-
+      - name: Compare the grants file with the last stamp
+        id: check
+        run: |
+          # The catalogue's record of when the file last changed, plus the file's own headers.
+          meta=$(curl -fsS --retry 3 --max-time 60 "$PKG" | python3 -c "
+          import json,sys,os
+          d=json.load(sys.stdin)['result']
+          r=[x for x in d['resources'] if x['id']==os.environ['RES']]
+          print(d.get('metadata_modified',''), r[0].get('last_modified','') if r else '', r[0].get('size','') if r else '')" || true)
+          head=$(curl -fsSIL --retry 3 --max-time 60 "$CSV" | grep -iE '^(etag|last-modified|content-length):' | tr -d '\r' | sort | tr '\n' ' ' || true)
+          now="$meta $head"
+          echo "Now:  $now"
+          old=$(cat stamp.txt 2>/dev/null || true)
+          echo "Last: $old"
+          if [[ -z "${meta// /}${head// /}" ]]; then echo "Source unreachable; trying again next hour."; echo "run=no" >> "$GITHUB_OUTPUT"; exit 0; fi
+          echo "$now" > stamp.txt
+          last_ok=$(gh run list --workflow update.yml --status success --limit 1 --json updatedAt --jq '.[0].updatedAt' || true)
+          running=$(gh run list --workflow update.yml --limit 5 --json status --jq '[.[]|select(.status!="completed")]|length' || echo 0)
+          age=999999
+          [[ -n "$last_ok" ]] && age=$(( $(date -u +%s) - $(date -u -d "$last_ok" +%s) ))
+          if [[ "$running" != "0" ]]; then echo "A refresh is already running."; echo "run=no" >> "$GITHUB_OUTPUT"
+          elif [[ "$now" != "$old" ]]; then echo "The grants file changed: starting a refresh."; echo "run=yes" >> "$GITHUB_OUTPUT"
+          elif (( age > 86400 )); then echo "No refresh in 24 hours: starting one."; echo "run=yes" >> "$GITHUB_OUTPUT"
+          else echo "No change."; echo "run=no" >> "$GITHUB_OUTPUT"; fi
+      - name: Start the refresh
+        if: steps.check.outputs.run == 'yes'
+        run: gh workflow run update.yml --repo "${{ github.repository }}" --ref "${{ github.event.repository.default_branch }}"
+      # The stamp is saved only after a refresh was started (or nothing changed), so a failed start retries next hour.
+      - name: Save the stamp
+        if: success() && steps.check.outputs.run != ''
+        uses: actions/cache/save@v4
+        with:
+          path: stamp.txt
+          key: grants-stamp-${{ github.run_id }}

@@ -1,0 +1,9 @@
+{
+ "note": "Hand-kept X handles that win over Wikidata. mps: riding number -> handle; depts: department name exactly as in the grants data -> handle. Leave a value empty to use Wikidata's.",
+ "mps": {
+  "60001": "drbrendanhanley"
+ },
+ "depts": {
+  "Department of Housing, Infrastructure and Communities": "INFC_eng"
+ }
+}

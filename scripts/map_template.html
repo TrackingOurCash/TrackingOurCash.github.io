@@ -1,0 +1,1672 @@
+<title>Riding Spending Map</title>
+<meta name="claude:viewport-fit-sides" content="cover">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap">
+<script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
+<style>
+/* Layout: one wide national map, a strip of city insets under it, a detail panel at the side; party colour is the base, spending is the saturation. */
+:root {
+  color-scheme: light;
+  --page: #f6f6f3; --surface: #fcfcfb; --ink: #0b0b0b; --ink-2: #52514e; --muted: #898781;
+  --grid: #e1e0d9; --axis: #c3c2b7; --border: rgba(11,11,11,0.10); --water: #e4ecf1; --nodata: #d9d8d2;
+  --sel: #0b0b0b; --focus: #2a78d6; --before: #c3c2b7; --after: #52514e; --deficit: #c62828; --surplus: #0a8a0a;
+  --land: #eceae2; --otherland: #e6e4dc; --p-IND: #6f6e69;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #0f0f0e; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+    --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10); --water: #141a1f; --nodata: #2f2f2d;
+    --sel: #f0efec; --focus: #3987e5; --before: #5c5b57; --after: #c3c2b7; --deficit: #ef6b6b; --surplus: #3fae63;
+    --land: #262624; --otherland: #1f1f1e; --p-IND: #9a9892;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #0f0f0e; --surface: #1a1a19; --ink: #f0efec; --ink-2: #c3c2b7; --muted: #898781;
+  --grid: #2c2c2a; --axis: #383835; --border: rgba(255,255,255,0.10); --water: #141a1f; --nodata: #2f2f2d;
+  --sel: #f0efec; --focus: #3987e5; --before: #5c5b57; --after: #c3c2b7; --deficit: #ef6b6b; --surplus: #3fae63;
+  --land: #262624; --otherland: #1f1f1e; --p-IND: #9a9892;
+}
+* { box-sizing: border-box; }
+body { margin: 0; background: var(--page); color: var(--ink); font: 14px/1.45 "IBM Plex Sans", system-ui, -apple-system, "Segoe UI", sans-serif; }
+.wrap { max-width: 1320px; margin: 0 auto; padding-block: 20px 48px; padding-left: max(16px, env(safe-area-inset-left, 0px)); padding-right: max(16px, env(safe-area-inset-right, 0px)); }
+h1 { font: 600 26px/1.2 "Source Serif 4", Georgia, serif; margin: 0 0 6px; text-wrap: balance; }
+h2 { font-size: 16px; margin: 0 0 8px; text-wrap: balance; }
+h3 { font-size: 13px; margin: 0 0 2px; }
+button:focus-visible, select:focus-visible, input:focus-visible, [tabindex]:focus-visible { outline: 2px solid var(--focus); outline-offset: 2px; }
+.sub { color: var(--ink-2); margin: 0 0 16px; max-width: 900px; }
+.controls { display: flex; flex-wrap: wrap; gap: 8px 16px; align-items: center; margin-bottom: 12px; }
+.seg { display: inline-flex; border: 1px solid var(--border); border-radius: 8px; overflow: hidden; background: var(--surface); }
+.seg button { border: 0; background: none; color: var(--ink-2); padding: 6px 10px; font: inherit; cursor: pointer; }
+.seg button[aria-pressed="true"] { background: var(--ink); color: var(--surface); }
+select, input[type=search] { font: inherit; color: var(--ink); background: var(--surface); border: 1px solid var(--border); border-radius: 8px; padding: 5px 8px; max-width: 100%; }
+label.chk { color: var(--ink-2); display: inline-flex; gap: 6px; align-items: center; }
+.grid { display: grid; grid-template-columns: minmax(0, 1fr) 360px; gap: 16px; }
+@media (max-width: 960px) { .grid { grid-template-columns: 1fr; } }
+.card { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 14px; min-width: 0; }
+.mapcard { padding: 10px; }
+#svg { width: 100%; height: auto; display: block; touch-action: none; background: var(--water); border-radius: 8px; }
+.r { stroke: var(--surface); stroke-width: 0.5; vector-effect: non-scaling-stroke; cursor: pointer; }
+.land { fill: var(--land); stroke: none; pointer-events: none; }
+.otherland { fill: var(--otherland); stroke: none; pointer-events: none; }
+.lake { fill: var(--water); stroke: none; pointer-events: none; }
+.coast { fill: none; stroke: var(--axis); stroke-width: 0.4; vector-effect: non-scaling-stroke; pointer-events: none; }
+.river { fill: none; stroke: var(--water); stroke-width: 1.2; stroke-linejoin: round; stroke-linecap: round; pointer-events: none; }
+.muni { fill: none; stroke: var(--ink); stroke-opacity: 0.55; stroke-width: 0.9; stroke-dasharray: 3 2; pointer-events: none; }
+.urban { fill: var(--ink); fill-opacity: 0.07; stroke: var(--ink); stroke-opacity: 0.35; stroke-width: 0.6; stroke-dasharray: 1 2; pointer-events: none; }
+.topbar { display: flex; justify-content: space-between; align-items: flex-start; gap: 12px; }
+.nav { display: flex; gap: 8px; flex-wrap: wrap; margin: 0 0 12px; }
+.nav a { font-size: 13px; color: var(--ink-2); text-decoration: none; border: 1px solid var(--border); border-radius: 999px; padding: 3px 10px; background: var(--surface); }
+.nav a[aria-current="page"] { background: var(--ink); color: var(--surface); border-color: var(--ink); }
+#theme { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 4px 12px; cursor: pointer; white-space: nowrap; }
+ul.grants a { color: inherit; text-decoration: underline; text-decoration-color: var(--axis); text-underline-offset: 2px; }
+ul.grants a:hover { text-decoration-color: var(--ink); }
+.r:hover { stroke: var(--sel); stroke-width: 1.6; }
+.r.min { stroke: var(--ink); stroke-width: 1.4; stroke-dasharray: 3 2; }  /* a cabinet minister's riding */
+.r.sel { stroke: var(--sel); stroke-width: 2.4; stroke-dasharray: none; }
+.r:focus, .r:focus-visible { outline: none; }  /* the browser's box-shaped focus ring; the bold outline above marks the selection */
+.bdot { fill-opacity: 0.8; stroke-width: 1.2; vector-effect: non-scaling-stroke; pointer-events: none; }
+.bdot.citywide { fill-opacity: 0.4; }
+.mdot { stroke-width: 1.6; vector-effect: non-scaling-stroke; cursor: pointer; }
+.mdot.after { fill: var(--ink); fill-opacity: 0.78; stroke: var(--surface); }
+.mdot.before { fill: var(--surface); fill-opacity: 0.25; stroke: var(--ink); stroke-dasharray: 3 2; }
+#megaChart svg { width: 100%; height: auto; display: block; }
+#megaChart .lbl { font-size: 10px; fill: var(--ink-2); }
+.zname { cursor: zoom-in; }
+#panel ul.grants li { cursor: zoom-in; }
+.megabox { border: 1px solid var(--border); border-left: 3px solid var(--ink); border-radius: 8px; padding: 8px 10px; margin: 10px 0 6px; }
+.megabox h3 { margin: 0 0 4px; font-size: 13px; }
+.megabox ul.grants li { font-size: 12px; }
+.megabox details summary { cursor: pointer; font-size: 12px; color: var(--ink-2); margin-top: 6px; }
+.mchip { display: inline-block; font-size: 11px; padding: 0 6px; margin: 2px 3px 0 0; border: 1px solid var(--axis); border-radius: 999px; background: none; color: var(--ink-2); cursor: pointer; font: inherit; font-size: 11px; }
+.mchip:hover { border-color: var(--ink); color: var(--ink); }
+.mchip i { display: inline-block; width: 7px; height: 7px; border-radius: 50%; margin-right: 4px; vertical-align: 0; }
+.megaSplit { display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 8px 16px; margin: 8px 0 10px; }
+.megaSplit .box { border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; }
+.megaSplit .bar { display: flex; height: 10px; border-radius: 3px; overflow: hidden; margin: 6px 0 4px; background: var(--grid); }
+ul.budget { list-style: none; padding: 0; margin: 6px 0 0; }
+ul.budget li { padding: 6px 0; border-top: 1px solid var(--grid); font-size: 12px; }
+.sw-big { display: inline-block; vertical-align: middle; border-radius: 3px; border: 1px solid var(--border); }
+.insets { display: grid; grid-template-columns: repeat(auto-fill, minmax(190px, 1fr)); gap: 8px; margin-top: 8px; }
+.inset { background: var(--water); border-radius: 8px; padding: 4px; }
+.inset svg { width: 100%; height: auto; display: block; }
+.inset .cap { font-size: 11px; color: var(--ink-2); padding: 2px 4px 0; display: flex; justify-content: space-between; }
+.inset .cap button { font: inherit; font-size: 11px; border: 0; background: none; color: var(--focus); cursor: pointer; padding: 0; }
+.zoombar { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; align-items: center; }
+.zoombar button { font: inherit; font-size: 12px; border: 1px solid var(--border); background: var(--surface); color: var(--ink-2); border-radius: 999px; padding: 3px 10px; cursor: pointer; }
+.seatsrow { display: grid; grid-template-columns: minmax(260px, 1.1fr) minmax(0, 1fr); gap: 16px 32px; align-items: center; }
+@media (max-width: 760px) { .seatsrow { grid-template-columns: 1fr; } }
+#hemicycle svg { width: 100%; max-width: 560px; height: auto; display: block; margin: 0 auto; }
+.seatlist { display: flex; flex-wrap: wrap; justify-content: center; gap: 4px 14px; font-size: 13px; color: var(--ink-2); margin-top: 4px; }
+#leaders dl { display: grid; grid-template-columns: auto 1fr; gap: 6px 12px; font-size: 14px; margin: 0; }
+#leaders dt { color: var(--muted); white-space: nowrap; }
+#leaders dd { margin: 0; }
+.kpis { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; margin: 4px 0 14px; }
+.kpi { border: 1px solid var(--border); border-radius: 10px; padding: 12px 14px; min-width: 0; }
+.kpi .lab { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--muted); }
+.kpi .big { font: 600 26px/1.1 "Source Serif 4", Georgia, serif; margin: 4px 0 2px; }
+.kpi .per { font-size: 13px; color: var(--ink-2); }
+.kpi .note { font-size: 11px; color: var(--muted); margin-top: 4px; }
+.kpi.deficit .big { color: var(--deficit, #c62828); }
+.kpi.surplus .big { color: var(--surplus, #0ca30c); }
+.kpi.debt { border-color: var(--ink); border-width: 2px; }
+.kpi.debt .big { font-size: 32px; }
+.sub-h { font-size: 13px; margin: 6px 0 4px; }
+#compare, #history { margin-top: 12px; border-top: 1px solid var(--grid); padding-top: 8px; }
+#compare summary, #history summary, #seats summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 8px; }
+#compare summary::-webkit-details-marker, #history summary::-webkit-details-marker, #seats summary::-webkit-details-marker { display: none; }
+#compare .pm, #history .pm, #seats .pm { display: inline-flex; width: 18px; height: 18px; border: 1px solid var(--axis); border-radius: 4px; align-items: center; justify-content: center; font-size: 14px; color: var(--ink-2); flex: none; }
+#compare .pm::before, #history .pm::before, #seats .pm::before { content: "+"; }
+#compare[open] .pm::before, #history[open] .pm::before, #seats[open] .pm::before { content: "−"; }
+#seats .seatsrow { margin-top: 10px; }
+.unplacedGrid { display: grid; grid-template-columns: 1fr 1fr; gap: 20px; margin-top: 12px; }
+@media (max-width: 760px) { .unplacedGrid { grid-template-columns: 1fr; } }
+.unplacedGrid h3 { margin: 0 0 6px; font-size: 14px; }
+table.mini { border-collapse: collapse; font-size: 13px; width: 100%; }
+table.mini td { padding: 3px 6px; border-bottom: 1px solid var(--grid); }
+table.mini td.n { text-align: right; white-space: nowrap; }
+.recips.one { columns: 1; }
+#unplacedBar svg { width: 100%; height: auto; display: block; }
+#recipMore { margin-top: 8px; }
+#recipMore summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 8px; font-size: 13px; }
+#recipMore summary::-webkit-details-marker { display: none; }
+#recipMore .pm { display: inline-flex; width: 18px; height: 18px; border: 1px solid var(--axis); border-radius: 4px; align-items: center; justify-content: center; font-size: 14px; color: var(--ink-2); flex: none; }
+#recipMore .pm::before { content: "+"; }
+#recipMore[open] .pm::before { content: "−"; }
+.kpi.deficit .note, .kpi.surplus .note { font-size: 13px; color: var(--ink-2); }
+.recips { margin: 8px 0 0; padding-left: 28px; columns: 2; column-gap: 28px; font-size: 13px; }
+.recips li { break-inside: avoid; margin-bottom: 6px; }
+.recips .chips { display: inline; }
+.recips .chip { display: inline-block; font-size: 11px; padding: 1px 6px; margin: 1px 2px 0 0; border: 1px solid var(--axis); border-radius: 999px; background: none; color: var(--ink-2); cursor: pointer; }
+.recips .chip:hover { border-color: var(--ink); color: var(--ink); }
+@media (max-width: 760px) { .recips { columns: 1; } }
+.seg.small button { font-size: 11px; padding: 2px 8px; }
+.findwrap { position: relative; flex: 1 1 280px; max-width: 460px; }
+.findwrap input { width: 100%; box-sizing: border-box; }
+.findlist { position: absolute; top: 100%; left: 0; right: 0; z-index: 30; margin-top: 4px; background: var(--surface); border: 1px solid var(--border); border-radius: 8px; box-shadow: 0 8px 24px rgba(0,0,0,.18); max-height: 440px; overflow: auto; }
+.findlist h4 { margin: 0; padding: 7px 10px 2px; font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--ink-2); position: sticky; top: 0; background: var(--surface); }
+.findlist .opt { padding: 5px 10px; cursor: pointer; font-size: 13px; line-height: 1.3; }
+.findlist .opt:hover, .findlist .opt[aria-selected="true"] { background: var(--grid); }
+.findlist .opt .muted { font-size: 12px; }
+.findlist .more { padding: 2px 10px 6px; font-size: 11px; color: var(--ink-2); }
+.findlist mark { background: none; color: inherit; font-weight: 700; }
+.linkbtn { font: 500 11px/1 system-ui, sans-serif; padding: 3px 7px; border: 1px solid var(--axis); border-radius: 999px; background: none; color: var(--ink-2); cursor: pointer; vertical-align: middle; }
+.linkbtn:hover { border-color: var(--ink); color: var(--ink); }
+.spark { display: block; width: 100%; height: auto; margin: 6px 0 2px; }
+.spark rect { fill: var(--after); }
+.spark rect.partial { fill: var(--before); }
+.spark .el { stroke: var(--sel); stroke-dasharray: 2 2; }
+.spark text { font-size: 9px; fill: var(--muted); }
+#history #historyChart { margin-top: 10px; }
+#compare .fiscbars { margin-top: 10px; }
+.hist { grid-template-columns: 64px 1fr 1fr 110px; }
+.hist .debtbar { position: relative; height: 16px; background: var(--grid); border-radius: 3px; }
+.hist .debtbar i { position: absolute; left: 0; top: 0; bottom: 0; background: var(--ink); opacity: .75; border-radius: 3px; }
+.hist .debtbar b { position: absolute; left: 4px; top: 0; font-size: 11px; line-height: 16px; font-weight: 600; color: var(--surface); mix-blend-mode: difference; }
+.fiscbars { display: grid; grid-template-columns: repeat(auto-fit, minmax(260px, 1fr)); gap: 14px 28px; }
+.fb h3 { font-size: 13px; margin: 0 0 6px; }
+.fb .r { display: grid; grid-template-columns: 110px 1fr 86px; gap: 6px; align-items: center; font-size: 12px; color: var(--ink-2); padding: 1px 0; }
+.fb .r.me { color: var(--ink); font-weight: 600; }
+.fb .bar { height: 11px; border-radius: 0 3px 3px 0; background: var(--axis); min-width: 1px; }
+.fb .r.me .bar { background: var(--focus); }
+.fb .bar.surplus { background: var(--surplus, #0ca30c); }
+.fb .v { text-align: right; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.fb .amt { font-size: 11px; color: var(--muted); }
+#history { margin-top: 12px; border-top: 1px solid var(--grid); padding-top: 8px; }
+#history summary { cursor: pointer; font-weight: 600; list-style: none; display: flex; align-items: center; gap: 8px; }
+#history summary::-webkit-details-marker { display: none; }
+#history .pm { display: inline-flex; width: 18px; height: 18px; border: 1px solid var(--axis); border-radius: 4px; align-items: center; justify-content: center; font-size: 14px; color: var(--ink-2); }
+#history .pm::before { content: "+"; }
+#history[open] .pm::before { content: "−"; }
+.hist { display: grid; grid-template-columns: 70px 1fr 90px; gap: 4px 10px; align-items: center; font-size: 12px; margin-top: 8px; }
+.hist .axis { position: relative; height: 16px; background: var(--grid); border-radius: 3px; }
+.hist .axis i { position: absolute; top: 0; bottom: 0; }
+.hist .axis i.neg { background: var(--lpc, #d71920); opacity: .8; border-radius: 3px 0 0 3px; }
+.hist .axis i.pos { background: var(--surplus, #0ca30c); opacity: .85; border-radius: 0 3px 3px 0; }
+.hist .axis b { position: absolute; top: 0; bottom: 0; border-left: 1px solid var(--ink); }
+.hist .v { text-align: right; font-variant-numeric: tabular-nums; }
+.hist .fc { color: var(--muted); font-style: italic; }
+.fn { font-size: 11px; color: var(--muted); margin: 8px 0 0; }
+.fiscline { font-size: 13px; margin: 0 0 10px; }
+.legend { display: flex; flex-wrap: wrap; gap: 10px 18px; align-items: flex-end; color: var(--ink-2); font-size: 12px; margin-top: 10px; }
+.legend .lab { color: var(--muted); font-size: 11px; margin-bottom: 3px; }
+.ramp { display: flex; gap: 1px; }
+.ramp span { width: 14px; height: 12px; display: block; }
+.ramp span:first-child { border-radius: 2px 0 0 2px; } .ramp span:last-child { border-radius: 0 2px 2px 0; }
+.swl { display: flex; gap: 10px; flex-wrap: wrap; }
+.sw { display: inline-block; width: 12px; height: 12px; border-radius: 2px; vertical-align: -1px; margin-right: 4px; }
+#tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 12px; box-shadow: 0 4px 16px rgba(0,0,0,.18); display: none; max-width: 270px; z-index: 10; }
+#tip b { font-size: 13px; }
+.pill { display: inline-block; font-size: 11px; font-weight: 600; color: #fff; border-radius: 999px; padding: 1px 7px; vertical-align: 1px; }
+.kv { display: grid; grid-template-columns: auto 1fr; gap: 3px 10px; font-size: 13px; }
+.kv dt { color: var(--ink-2); }
+.kv dd { margin: 0; text-align: right; font-variant-numeric: tabular-nums; }
+.big { font: 600 22px/1.1 "Source Serif 4", Georgia, serif; margin: 2px 0 0; }
+.muted { color: var(--muted); }
+.small { font-size: 12px; }
+.result { border-left: 3px solid var(--axis); padding: 4px 10px; margin: 10px 0; }
+ul.grants { list-style: none; padding: 0; margin: 6px 0 0; }
+ul.grants li { padding: 6px 0; border-top: 1px solid var(--grid); font-size: 12px; }
+ul.grants li b { font-variant-numeric: tabular-nums; }
+.tag { display: inline-block; font-size: 11px; border: 1px solid var(--axis); border-radius: 4px; padding: 0 4px; color: var(--ink-2); }
+.pies { display: grid; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); gap: 16px; }
+.pie { display: grid; grid-template-columns: 170px minmax(0, 1fr); gap: 12px; align-items: center; }
+.pie svg { width: 170px; height: 170px; display: block; }
+.pie .leg { font-size: 12px; display: grid; grid-template-columns: auto 1fr auto auto; gap: 2px 8px; align-items: center; }
+.pie .leg .h { color: var(--muted); font-size: 11px; }
+.pcbars { grid-column: 1 / -1; display: grid; grid-template-columns: minmax(90px, auto) 1fr 70px; gap: 3px 8px; align-items: center; font-size: 12px; margin-top: 6px; }
+.pcbars .bar { height: 10px; border-radius: 0 3px 3px 0; min-width: 1px; }
+.pcbars .v { text-align: right; font-variant-numeric: tabular-nums; }
+.pcbars .avg { grid-column: 1 / -1; color: var(--muted); font-size: 11px; }
+.pie .leg .n { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink-2); white-space: nowrap; }
+.pie h3 { grid-column: 1 / -1; margin: 0; }
+.groups { display: grid; grid-template-columns: repeat(auto-fit, minmax(220px, 1fr)); gap: 12px; }
+.bar { height: 12px; border-radius: 0 4px 4px 0; margin: 2px 0; }
+.barrow { display: grid; grid-template-columns: 52px 1fr 64px; gap: 6px; align-items: center; font-size: 12px; color: var(--ink-2); }
+.barrow .v { text-align: right; font-variant-numeric: tabular-nums; color: var(--ink); }
+.tablewrap { overflow-x: auto; max-height: 560px; overflow-y: auto; }
+table { border-collapse: collapse; width: 100%; font-size: 13px; }
+th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); white-space: nowrap; }
+th { color: var(--ink-2); font-weight: 600; cursor: pointer; user-select: none; position: sticky; top: 0; background: var(--surface); }
+td.n, th.n { text-align: right; font-variant-numeric: tabular-nums; }
+tbody tr { cursor: pointer; }
+tbody tr:hover { background: var(--grid); }
+tbody tr.sel { background: var(--grid); box-shadow: inset 3px 0 0 var(--focus); font-weight: 600; }
+tbody tr.sel td { border-bottom-color: var(--focus); }
+.notes { color: var(--ink-2); font-size: 13px; }
+.notes li { margin-bottom: 4px; }
+.notes a, #panel a { color: var(--focus); }
+@media (prefers-reduced-motion: reduce) { * { transition: none !important; } }
+[hidden] { display: none !important; }
+.ctl { display: inline-flex; align-items: center; gap: 6px; }
+.ctlname { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
+.seg.toggles button[aria-pressed="false"] { opacity: .75; }
+.seg.toggles button[aria-pressed="true"]::before { content: "✓ "; }
+.freshav{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font-weight:800;font-size:13px;margin-right:6px;vertical-align:middle}
+/* ---- Clay Studio look (same palette, fonts and type sizes as the home page, scripts/clay/index.html) ---- */
+:root {
+  color-scheme: light;
+  --page: #f7dcc8; --surface: #fdebdf; --ink: #2b1a14; --ink-2: #7a5546; --muted: #9a7564;
+  --grid: #eec3a8; --axis: #d9ab8e; --border: rgba(120,60,30,0.16); --water: #8fcbdc; --nodata: #e8cdb8;
+  --sel: #2b1a14; --focus: #ff5a36; --before: #d9ab8e; --after: #7a5546;
+  --land: #fbf1e6; --otherland: #ecd0bb; --acc: #ff5a36; --clay-shadow: rgba(120,60,30,0.14); --clay-hi: rgba(255,255,255,0.5);
+  --fs-h: 22px; --fs-b: 15px; --fs-c: 14px; --fs-s: 13px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #2a1d1a; --surface: #3a2a25; --ink: #f7e6da; --ink-2: #cfae9f; --muted: #a88a7c;
+    --grid: #4d3830; --axis: #5e463c; --border: rgba(255,255,255,0.10); --water: #163f4b; --nodata: #4a3a34;
+    --sel: #f7e6da; --before: #5e463c; --after: #cfae9f; --land: #5a4740; --otherland: #4a3530; --clay-shadow: rgba(0,0,0,0.28); --clay-hi: rgba(255,255,255,0.05);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #2a1d1a; --surface: #3a2a25; --ink: #f7e6da; --ink-2: #cfae9f; --muted: #a88a7c;
+  --grid: #4d3830; --axis: #5e463c; --border: rgba(255,255,255,0.10); --water: #163f4b; --nodata: #4a3a34;
+  --sel: #f7e6da; --before: #5e463c; --after: #cfae9f; --land: #5a4740; --otherland: #4a3530; --clay-shadow: rgba(0,0,0,0.28); --clay-hi: rgba(255,255,255,0.05);
+}
+body { font: var(--fs-b)/1.5 Nunito, system-ui, -apple-system, "Segoe UI", sans-serif; }
+h1 { font: 600 clamp(28px, 3.4vw, 40px)/1.08 Fredoka, Nunito, sans-serif; letter-spacing: -0.01em; }
+h2 { font: 600 var(--fs-h)/1.15 Fredoka, Nunito, sans-serif; }
+h3 { font: 600 16px/1.2 Fredoka, Nunito, sans-serif; }
+.sub { font-size: var(--fs-b); }
+.card { border: 0; border-radius: 22px; padding: 16px 18px;
+  box-shadow: inset 0 2px 0 var(--clay-hi), inset 0 -4px 0 var(--clay-shadow), 0 6px 0 var(--clay-shadow); }
+.mapcard { padding: 10px; }
+#svg { border-radius: 18px; }
+.nav { gap: 6px; }
+.nav a { font: 600 var(--fs-c)/1.2 Nunito, sans-serif; border: 0; padding: 8px 14px; background: var(--surface); color: var(--ink-2); box-shadow: 0 3px 0 var(--clay-shadow); }
+.nav a:hover { color: var(--ink); }
+.nav a[aria-current="page"] { background: var(--acc); color: #fff; }
+.seg { border: 0; border-radius: 999px; padding: 3px; gap: 2px; box-shadow: 0 3px 0 var(--clay-shadow); }
+.seg button { border-radius: 999px; font-size: var(--fs-c); }
+.seg button[aria-pressed="true"] { background: var(--acc); color: #fff; }
+select, input[type=search], input[type=text] { border-radius: 999px; padding: 7px 12px; font-size: var(--fs-c); border-color: transparent; box-shadow: 0 3px 0 var(--clay-shadow); }
+label.chk, .controls { font-size: var(--fs-c); }
+button { font-family: inherit; }
+#tip { border: 0; border-radius: 14px; box-shadow: 0 6px 0 var(--clay-shadow), 0 8px 22px rgba(60,30,15,0.18); font-size: var(--fs-s); }
+.small, .muted.small, .note, .legend { font-size: var(--fs-s); }
+table { font-size: var(--fs-c); }
+a { color: inherit; text-decoration-color: var(--acc); text-underline-offset: 2px; }
+.nav a, .seg button { text-decoration: none; }
+</style>
+
+<div class="wrap">
+  <div class="topbar"><h1 id="title"></h1><button id="theme" type="button" aria-pressed="false">Dark mode</button></div>
+  <nav class="nav" id="nav" aria-label="Maps"></nav>
+  <p class="sub" id="subtitle"></p>
+
+  <div class="controls">
+    <label class="ctl" id="timelineWrap" hidden><span class="ctlname">Timeline</span><select id="timeline" aria-label="Timeline"></select></label>
+    <label class="ctl"><span class="ctlname" id="deptName">Departments</span><select id="dept" aria-label="Program or department"><option value="" id="deptAll"></option></select></label>
+    <div class="ctl"><span class="ctlname">Map colours</span><div class="seg" role="group" aria-label="What sets the colour depth" id="metric">
+      <button data-m="pc" aria-pressed="true">Depth = $ per person</button>
+      <button data-m="chg" id="chgBtn">Depth = change vs year before</button>
+    </div></div>
+    <div class="ctl" id="showWrap" hidden><span class="ctlname">Show</span><div class="seg toggles" role="group" aria-label="What the map shows" id="show">
+      <button data-s="grants" aria-pressed="true">Grants</button>
+      <button data-s="contracts" aria-pressed="false">Contracts</button>
+      <button data-s="mega" aria-pressed="false">Megacontracts ($100M+)</button>
+      <button data-s="budget" aria-pressed="true">Budget commitments (dots)</button>
+    </div></div>
+  </div>
+  <p class="small muted" id="timelineNote" style="margin:-4px 0 8px"></p>
+  <div class="controls">
+    <div class="findwrap" id="findWrap" hidden><input type="search" id="find" placeholder="Find an MP, riding, department, recipient, contract or date" aria-label="Search this page" autocomplete="off" spellcheck="false"><div id="findList" class="findlist" hidden role="listbox"></div></div>
+    <label class="chk"><input type="checkbox" id="natl"> <span id="natlLabel"></span></label>
+    <label class="chk" id="discWrap" hidden title="Leave out money allocated by a published formula (per-capita and per-student grants, revenue sharing, per-bed rates, core funding), keeping the project-by-project grants"><input type="checkbox" id="disc"> Discretionary only</label>
+    <div class="seg" role="group" aria-label="Grants or contracts" id="money" hidden data-keep-hidden>
+      <button data-m="grants" aria-pressed="true">Grants</button>
+      <button data-m="contracts" aria-pressed="false">Contracts</button>
+      <button data-m="both" aria-pressed="false">Both</button>
+    </div>
+    <label class="chk" id="megaWrap" hidden data-keep-hidden title="Contracts of $100M or more: draws them on the map where the vendor bills from and counts them in the contract totals"><input type="checkbox" id="megaOn"> <b>Megacontracts</b> ($100M+) on the map</label>
+    <label class="chk"><input type="checkbox" id="closeOnly"> Close ridings only</label>
+    <label class="chk" id="budgetLabel" hidden data-keep-hidden><input type="checkbox" id="budgetDots" checked> Budget commitments (dots)</label>
+    <select id="budgetScope" aria-label="Which budgets" hidden></select>
+  </div>
+
+  <div class="grid">
+    <div class="card mapcard">
+      <svg id="svg" viewBox="0 0 960 600" role="img" aria-label="Map"><defs id="defs"></defs><g id="main"></g></svg>
+      <div class="zoombar" id="zoombar"><span class="small muted">Scroll or pinch to zoom, drag to pan.</span></div>
+      <div class="insets" id="insets"></div>
+      <div class="legend" id="legend"></div>
+    </div>
+    <div class="card" id="panel"><p class="muted">Hover a riding for a summary. Click it for the MP, the 2025 result and its largest grants.</p></div>
+  </div>
+
+  <div class="card" id="freshCard" hidden style="margin-top:16px">
+    <h2 style="margin-top:0">Newly published</h2>
+    <p class="small muted" id="freshNote"></p>
+    <ul class="grants" id="freshList"></ul>
+  </div>
+
+  <div class="card" id="seatsCard" hidden>
+    <details id="seats">
+      <summary><span class="pm" aria-hidden="true"></span> <h2 id="seatsTitle" style="display:inline;margin:0"></h2></summary>
+      <div class="seatsrow">
+        <div id="hemicycle"></div>
+        <div id="leaders"></div>
+      </div>
+    </details>
+  </div>
+
+  <div class="card" id="budgetCard" hidden>
+    <h2 id="budgetTitle"></h2>
+    <p class="small muted" id="budgetSub"></p>
+    <div class="kpis" id="kpis"></div>
+    <details id="history" hidden>
+      <summary><span class="pm" aria-hidden="true"></span> <span id="historyTitle">Last five years: revenue, spending and the balance</span></summary>
+      <div id="historyChart"></div>
+    </details>
+    <details id="compare" hidden>
+      <summary><span class="pm" aria-hidden="true"></span> Compare with the other governments, per person</summary>
+      <div class="fiscbars" id="fiscbars"></div>
+    </details>
+    <p class="fn" id="budgetFn"></p>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2>Who gets it</h2>
+    <p class="small muted" id="pieNote"></p>
+    <div class="pies" id="pies"></div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <h2 id="groupTitle">Does money follow close seats?</h2>
+    <p class="small muted" id="groupNote"></p>
+    <div class="groups" id="groups"></div>
+  </div>
+
+  <div class="card" style="margin-top:16px" id="ministersCard" hidden>
+    <h2>Do ministers' ridings do better?</h2>
+    <p class="small muted" id="ministersNote"></p>
+    <div class="groups" id="ministers"></div>
+  </div>
+
+  <div class="card" style="margin-top:16px" id="recipCard" hidden>
+    <div class="controls" style="justify-content:space-between">
+      <h2 style="margin:0" id="recipTitle">Who gets the most</h2>
+      <input type="search" id="recipQ" placeholder="Search recipients" aria-label="Search recipients">
+    </div>
+    <p class="small muted" id="recipNote"></p>
+    <ol class="recips" id="recips"></ol>
+    <details id="recipMore" hidden><summary><span class="pm" aria-hidden="true"></span> <span id="recipMoreLabel">Show the next 40</span></summary><ol class="recips" id="recipsMore" start="11"></ol></details>
+  </div>
+
+  <div class="card" style="margin-top:16px" id="megaCard" hidden>
+    <div class="controls" style="justify-content:space-between">
+      <h2 style="margin:0" id="megaTitle">Megacontracts</h2>
+      <div class="seg small" role="group" aria-label="Which window" id="megaWin">
+        <button type="button" data-w="all" aria-pressed="true">Both windows</button><button type="button" data-w="after" aria-pressed="false">Since the election</button><button type="button" data-w="before" aria-pressed="false">Year before</button>
+      </div>
+    </div>
+    <p class="small muted" id="megaNote"></p>
+    <div class="megaSplit" id="megaSplit"></div>
+    <div id="megaChart"></div>
+    <p class="small muted" id="megaChartNote"></p>
+    <ol class="recips" id="megas"></ol>
+    <details id="megaMore" hidden><summary><span class="pm" aria-hidden="true"></span> <span id="megaMoreLabel">Show the rest</span></summary><ol class="recips" id="megasMore" start="11"></ol></details>
+  </div>
+
+  <div class="card" style="margin-top:16px" id="trendCard" hidden>
+    <div class="controls" style="justify-content:space-between"><h2 id="trendTitle" style="margin:0">How the money moved over time</h2>
+      <div class="seg small" role="group" aria-label="Per person or total" id="trendMode"><button type="button" data-t="pc" aria-pressed="true">$ per person per year</button><button type="button" data-t="total" aria-pressed="false">Total $ per party</button></div></div>
+    <p class="small muted" id="trendNote"></p>
+    <div id="trendChart"></div>
+  </div>
+
+  <div class="card" style="margin-top:16px">
+    <div class="controls" style="justify-content:space-between">
+      <h2 style="margin:0" id="tableTitle">All ridings</h2>
+      <div style="display:flex;gap:8px;align-items:center"><button type="button" id="csvBtn" title="Every row of this table as it is filtered now, with the current department filter">Download CSV</button>
+      <input type="search" id="q" placeholder="Search" aria-label="Search"></div>
+    </div>
+    <div class="tablewrap"><table id="tbl"><thead></thead><tbody></tbody></table></div>
+  </div>
+
+  <div class="card" id="compareCard" hidden>
+    <h2>Every government, per person</h2>
+    <p class="small muted">Each government's own latest budget, divided by Statistics Canada's population estimate. Canada first, then the provinces from highest to lowest.</p>
+    <div class="fiscbars" id="fiscbarsBottom"></div>
+    <p class="fn" id="compareFn"></p>
+  </div>
+
+  <div class="card" style="margin-top:16px" id="unplacedCard" hidden>
+    <h2>Money that is not on the map</h2>
+    <p class="small muted" id="unplacedNote"></p>
+    <div id="unplacedBar"></div>
+    <div class="unplacedGrid">
+      <div><h3>Where the dollars went</h3><table class="mini" id="unplacedTable"></table></div>
+      <div><h3 id="unplacedListTitle">Largest payments with no location</h3><ol class="recips one" id="unplacedList"></ol></div>
+    </div>
+  </div>
+
+  <div class="card notes" style="margin-top:16px" id="notes"></div>
+  <p class="small muted" style="margin:16px 4px 0"><a id="sourcesLink" href="sources.html" style="color:var(--focus)">Sources</a>: every dataset behind these pages, with links.</p>
+</div>
+<div id="tip"></div>
+
+<script>
+const D = /*__DATA__*/null;
+const R = D.ridings, M = D.meta, C = D.config;
+let YEARS = M.years_per_window;
+// The period the page is showing. Federal pages carry several (D.timelines); every other page has the one election window.
+let WIN = {key: "carney", start: M.election, end: M.cutoff, before_start: M.before_start, before_end: M.before_end, since: "since the election", beforeName: "the year before", years: M.years_per_window};
+const PARTY = Object.fromEntries(Object.entries(C.parties).map(([k, p]) => [k, p.name]));
+PARTY[""] = "Vacant"; PARTY.IND = PARTY.IND || "Independent"; PARTY.OTH = "Other";
+const PVAR = new Proxy({}, {get: (_, k) => C.parties[k] ? `--p-${k}` : "--p-IND"});
+const FLAG = C.flags;
+function applyPartyColors() {
+  const dark = document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+  for (const [k, p] of Object.entries(C.parties)) document.documentElement.style.setProperty(`--p-${k}`, dark ? p.dark : p.light);
+}
+applyPartyColors();
+document.getElementById("title").textContent = C.title;
+document.title = C.title;
+document.getElementById("nav").innerHTML = C.nav.map(n => `<a href="${n.href}"${n.current ? ' aria-current="page"' : ""}>${n.label}</a>`).join("");
+document.getElementById("sourcesLink").href = C.sourcesHref || "sources.html";
+document.getElementById("deptAll").textContent = C.filterAll;
+document.getElementById("natlLabel").textContent = C.includeLabel;
+document.getElementById("groupTitle").textContent = C.groupTitle;
+document.getElementById("tableTitle").textContent = `All ${C.levelPlural}`;
+document.getElementById("q").placeholder = `Search ${C.level}, ${C.rep} or ${C.region}`;
+const fmt$ = v => v == null ? "–" : "$" + (Math.abs(v) >= 1e9 ? (v/1e9).toFixed(2) + "B" : Math.abs(v) >= 1e6 ? (v/1e6).toFixed(1) + "M" : Math.abs(v) >= 1e3 ? (v/1e3).toFixed(0) + "K" : Math.round(v));
+const fmtPc = v => v == null ? "–" : "$" + (v >= 100 ? Math.round(v).toLocaleString() : v.toFixed(2));
+const fmtPct = v => v == null ? "–" : (v > 0 ? "+" : "") + v.toFixed(0) + "%";
+const css = n => getComputedStyle(document.documentElement).getPropertyValue(n).trim();
+const state = {metric: "pc", dept: "", natl: false, disc: false, money: "grants", grants: "largest", trend: "pc", closeOnly: false, budget: true, budgetScope: "all", sel: null, sort: "pc", dir: -1, q: "", recipQ: "", megaOn: false, megaWin: "all"};
+const CT = D.contracts || null;  // federal contracts layer, same windows, keyed like R
+// Megacontracts ($100M+), declared early: a #r= permalink opens a panel before the cards are built.
+const MEGA_ALL = (CT && CT.large) || [];
+const MEGA = [];  // the megacontracts in the current period or its comparison cycle, with c.window set ("after"/"before"); see applyTimeline
+let MEGA_BEFORE = [M.before_start, M.before_end];
+const isoDay = (d, days) => new Date(Date.parse(d + "T12:00:00Z") + days * 864e5).toISOString().slice(0, 10);
+function setMegaWindow() {
+  MEGA.length = 0;
+  // The election period keeps the contracts' own windows: since the election, and the year just before it.
+  MEGA_BEFORE = WIN.key === "carney" ? [(+M.election.slice(0, 4) - 1) + M.election.slice(4), isoDay(M.election, -1)] : [WIN.before_start, WIN.before_end];
+  for (const c of MEGA_ALL) {
+    if (c.window0 === undefined) c.window0 = c.window;
+    const w = WIN.key === "carney" ? c.window0 : c.date >= WIN.start && c.date <= WIN.end ? "after" : c.date >= WIN.before_start && c.date <= WIN.before_end ? "before" : null;
+    if (w) { c.window = w; MEGA.push(c); }
+  }
+}
+setMegaWindow();
+const megaMin = () => fmt$(C.contracts.large_threshold).replace(/\.0M$/, "M");
+const GOV = (C.ministers && C.ministers.govParty) || "LPC";
+document.getElementById("panel").innerHTML = `<p class="muted">Hover a ${C.level} for a summary. Click it for the ${C.rep}, the ${C.electionYear} result and its largest ${(C.findItem || "grant").toLowerCase()}s.</p>`;
+const PANEL_IDLE = document.getElementById("panel").innerHTML;
+const BUDGET = D.budget || null;
+// Budget documents are listed oldest first; "latest" is the most recent one.
+const LATEST_BUDGET = BUDGET ? BUDGET.documents.slice().sort((a, b) => a.date < b.date ? 1 : -1)[0] : null;
+const budgetItems = n => (BUDGET.by_riding[n] || []).filter(i => state.budgetScope === "all" || LATEST_BUDGET.name.startsWith(i.budget));
+function newsLine(t) {
+  if (!("news" in t) || !t.news || t.news.searched === false) return "";
+  const n = t.news;
+  const part = (label, a) => a ? `${label}: <a href="${a.url}" target="_blank" rel="noopener" title="${(a.title || "").replace(/"/g, "&quot;")}">${a.outlet || new URL(a.url).hostname.replace(/^www\./, "")}</a>` : `${label}: <span class="muted">none found</span>`;
+  return `<br><span class="small">${part("Mainstream", n.mainstream)} · ${part("Independent", n.independent)}</span>`;
+}
+const recordUrl = t => C.recordUrl ? C.recordUrl.replace("{org}", encodeURIComponent(t.org)).replace("{ref}", encodeURIComponent(t.ref)) : null;
+const searchUrl = who => C.searchUrl ? C.searchUrl.replace("{q}", encodeURIComponent('"' + who + '"')) : null;
+const pill = p => `<span class="pill" style="background:var(${PVAR[p] || "--ind"})">${PARTY[p] || p}</span>`;
+
+// ---- metric computation ----
+function compute() {
+  const out = {};
+  for (const [n, r] of Object.entries(R)) {
+    let after, before;
+    if (state.dept) {
+      after = (D.dept[state.dept] || {})[n] || 0;
+      before = (D.deptBefore[state.dept] || {})[n] || 0;
+    } else if (state.natl) { after = r.after_total; before = r.before_total; }
+    else { after = r.after_adj; before = r.before_adj; }
+    if (state.disc && !state.dept && r.after_formula != null) { after -= r.after_formula; before -= r.before_formula || 0; }
+    if (CT && state.money !== "grants") {
+      const c = CT.ridings[n] || {};
+      const big = state.natl || state.megaOn;
+      let ca = state.dept ? ((CT.dept[state.dept] || {})[n] || 0) : big ? (c.after_total || 0) : (c.after_adj || 0);
+      let cb = state.dept ? 0 : big ? (c.before_total || 0) : (c.before_adj || 0);
+      if (state.dept && state.megaOn) for (const m of MEGA) if (m.ridings && m.ridings[n] && megaDeptMatch(m)) { if (m.window === "after") ca += m.v * m.ridings[n]; else cb += m.v * m.ridings[n]; }
+      if (state.money === "contracts") { after = ca; before = cb; } else { after += ca; before += cb; }
+    }
+    const pc = after / r.population / YEARS, pcb = before / r.population / YEARS;
+    out[n] = {after, before, pc, pcb, chg: before > 0 ? 100 * (after - before) / before : (after > 0 ? null : null)};
+  }
+  // Colour depth is the riding's rank on the chosen measure, 0 (lightest) to 1 (full party colour).
+  const key = state.metric === "pc" ? "pc" : "chg";
+  const ranked = Object.keys(R).filter(n => out[n][key] != null && (key !== "pc" || out[n].pc > 0)).sort((a, b) => out[a][key] - out[b][key]);
+  ranked.forEach((n, i) => out[n].t = ranked.length > 1 ? i / (ranked.length - 1) : 0.5);
+  for (const n of Object.keys(R)) if (out[n].t == null) out[n].t = key === "pc" ? 0 : null;
+  const med = d3.median(Object.values(out), d => d.pc) || 0;
+  for (const v of Object.values(out)) v.score = med > 0 ? v.pc / med : null;
+  return out;
+}
+
+// ---- colour: party hue, spending depth ----
+let surfaceColor = css("--surface");
+function tint(party, t) {
+  const base = css(PVAR[party] || "--ind");
+  return d3.interpolateLab(surfaceColor, base)(0.18 + 0.82 * t);
+}
+const defs = d3.select("#defs").append("g").attr("id", "patdefs");
+const patterns = new Set();
+function hatch(pa, pb, t) {
+  const b = Math.round(t * 7);
+  const id = `h-${pa}-${pb}-${b}`;
+  if (!patterns.has(id)) {
+    patterns.add(id);
+    const p = defs.append("pattern").attr("id", id).attr("patternUnits", "userSpaceOnUse").attr("width", 12).attr("height", 12).attr("patternTransform", `rotate(45) scale(${1 / zoomK})`);
+    // Wide stripes (6 units each) so the winner's and runner-up's colours stay distinct instead of blending into one shade.
+    p.append("rect").attr("width", 12).attr("height", 12).attr("fill", tint(pa, b / 7));
+    p.append("rect").attr("width", 6).attr("height", 12).attr("fill", tint(pb, b / 7));
+  }
+  return `url(#${id})`;
+}
+function fillFor(n, v) {
+  const r = R[n];
+  if (state.closeOnly && !r.close) return css("--nodata");
+  const t = v.t == null ? 0.18 : v.t;
+  const party = r.rep_party || r.party_won;
+  if (r.close) return hatch(r.party_won, r.runnerup_party, t);
+  return tint(party, t);
+}
+
+// ---- main map ----
+const W = 960, H = 600;
+const svg = d3.select("#svg");
+const proj = d3.geoConicConformal().parallels(C.projection.parallels).rotate(C.projection.rotate).fitExtent([[6, 6], [W - 6, H - 6]], D.geo);
+const path = d3.geoPath(proj);
+const g = d3.select("#main");
+const LAND = D.land.features;
+const byKind = k => LAND.filter(f => f.properties.kind === k);
+function drawLand(parent, pth, clipId, box) {
+  // box: an inset's [west, south, east, north]; insets also get small lakes, rivers and municipal outlines.
+  // The national map clips ridings to the coastline.
+  const near = f => { if (!box) return false; const [[x0, y0], [x1, y1]] = d3.geoBounds(f); return x1 > box[0] && x0 < box[2] && y1 > box[1] && y0 < box[3]; };
+  parent.selectAll(".otherland").data(byKind("other")).join("path").attr("class", "otherland").attr("d", pth);
+  parent.selectAll(".land").data(byKind("canada")).join("path").attr("class", "land").attr("d", pth);
+  // Insets clip to the municipal boundaries instead, which follow the shoreline closely
+  // (census subdivisions stop at the water's edge); the coastline file is too coarse there.
+  const munis = box ? byKind("muni").filter(near) : [];
+  const clipShapes = munis.length ? munis : byKind("canada");
+  d3.select("#defs").insert("clipPath", "#patdefs").attr("id", clipId).selectAll("path").data(clipShapes).join("path").attr("d", pth);
+  const layer = parent.append("g").attr("clip-path", `url(#${clipId})`);
+  const over = parent.append("g");
+  over.selectAll(".lake").data(byKind("lake").concat(box ? byKind("lake_small").filter(near) : [])).join("path").attr("class", "lake").attr("d", pth);
+  if (box) {
+    over.selectAll(".river").data(byKind("river").filter(near)).join("path").attr("class", "river").attr("d", pth);
+    over.selectAll(".urban").data(byKind("urban").filter(near)).join("path").attr("class", "urban").attr("d", pth).append("title").text("built-up area");
+    over.selectAll(".muni").data(byKind("muni").filter(near)).join("path").attr("class", "muni").attr("d", pth).append("title").text(d => d.properties.name);
+  }
+  if (!box) over.selectAll(".coast").data(byKind("canada")).join("path").attr("class", "coast").attr("d", pth);
+  return layer;
+}
+const ridingLayer = drawLand(g, path, "clip-canada");
+const paths = ridingLayer.selectAll("path").data(D.geo.features).join("path")
+  .attr("class", d => R[d.id].minister ? "r min" : "r").attr("d", path).attr("tabindex", 0).attr("aria-label", d => R[d.id].name)
+  .on("mousemove", (e, d) => showTip(e, d.id)).on("mouseleave", hideTip)
+  .on("click", (e, d) => { select(d.id); zoomToRiding(d.id); }).on("keydown", (e, d) => { if (e.key === "Enter") { select(d.id); zoomToRiding(d.id); } });
+paths.filter(d => R[d.id].minister).raise();  // so the dashed cabinet outline is not hidden by neighbours
+// Budget commitments: one dot per riding named in a budget document, sized by the dollars named.
+const dotLayer = g.append("g").attr("class", "dots");
+const megaLayer = g.append("g").attr("class", "megadots");
+function renderDots() {
+  if (!BUDGET) return;
+  const rows = state.budget ? Object.keys(BUDGET.by_riding).map(n => [n, budgetItems(n)]).filter(d => d[1].length) : [];
+  const feat = Object.fromEntries(D.geo.features.map(f => [f.id, f]));
+  // Dots keep a fixed size on screen (3 to 9 px) whatever the zoom, so they never cover a riding.
+  // National programs that merely name a first project don't count toward the dot's size.
+  const ink = css("--ink"), surface = css("--surface");
+  dotLayer.selectAll("circle").data(rows, d => d[0]).join("circle")
+    .attr("class", d => "bdot" + (d[1].every(i => i.city_wide) ? " citywide" : ""))
+    .attr("fill", ink).attr("stroke", surface)
+    .attr("transform", d => `translate(${path.centroid(feat[d[0]])})`)
+    .attr("data-r", d => Math.min(9, 3 + Math.sqrt(d3.sum(d[1], i => /^national|^program/.test(i.kind) ? 0 : (i.amount_millions || 0))) / 8))
+    .attr("r", function () { return +this.dataset.r / zoomK; });
+}
+let zoomK = 1;
+const zoom = d3.zoom().scaleExtent([1, 80]).on("zoom", e => {
+  g.attr("transform", e.transform);
+  // Keep the close-seat stripes the same width on screen whatever the zoom.
+  if (Math.abs(e.transform.k - zoomK) / zoomK > 0.15) { zoomK = e.transform.k; defs.selectAll("pattern").attr("patternTransform", `rotate(45) scale(${1 / zoomK})`); }
+  dotLayer.selectAll("circle").attr("r", function () { return +this.dataset.r / e.transform.k; });
+  megaLayer.selectAll("circle").attr("r", function () { return +this.dataset.r / e.transform.k; });
+});
+svg.call(zoom);
+function zoomTo(b, factor = 1) {
+  // factor 0.5 fits the box into half the map, so the surrounding area shows too.
+  if (!b) return svg.transition().duration(600).call(zoom.transform, d3.zoomIdentity);
+  const [x0, y0] = proj([b[0], b[3]]), [x1, y1] = proj([b[2], b[1]]);
+  const k = Math.min(80, 0.9 * factor / Math.max((x1 - x0) / W, (y1 - y0) / H));
+  svg.transition().duration(700).call(zoom.transform, d3.zoomIdentity.translate(W / 2, H / 2).scale(k).translate(-(x0 + x1) / 2, -(y0 + y1) / 2));
+}
+d3.select("#zoombar").append("button").text("Reset view").on("click", () => zoomTo(null));
+
+// ---- city insets (Elections Canada style) ----
+const INSETS = C.insets;
+const insetPaths = [];
+const insetsEl = d3.select("#insets");
+const FINE = Object.fromEntries((D.geoFine.features || []).map(f => [f.id, f]));
+for (const [name, b] of INSETS) {
+  const feats = D.geo.features.map(f => FINE[f.id] || f).filter(f => { const [[x0, y0], [x1, y1]] = d3.geoBounds(f); return x1 > b[0] && x0 < b[2] && y1 > b[1] && y0 < b[3]; });
+  const w = 190, h = Math.round(w * (b[3] - b[1]) / ((b[2] - b[0]) * Math.cos((b[1] + b[3]) / 2 * Math.PI / 180)));
+  const ip = d3.geoMercator().fitExtent([[0, 0], [w, h]], {type: "Polygon", coordinates: [[[b[0], b[1]], [b[0], b[3]], [b[2], b[3]], [b[2], b[1]], [b[0], b[1]]]]});
+  const box = insetsEl.append("div").attr("class", "inset");
+  const s = box.append("svg").attr("viewBox", `0 0 ${w} ${h}`);
+  const cid = "clip-" + name.replace(/\W/g, "");
+  s.append("clipPath").attr("id", cid).append("rect").attr("width", w).attr("height", h);
+  const inner = s.append("g").attr("clip-path", `url(#${cid})`);
+  const ipath = d3.geoPath(ip);
+  const ps = drawLand(inner, ipath, cid + "-land", b).selectAll("path").data(feats).join("path")
+    .attr("class", d => R[d.id].minister ? "r min" : "r").attr("d", d3.geoPath(ip))
+    .on("mousemove", (e, d) => showTip(e, d.id)).on("mouseleave", hideTip).on("click", (e, d) => { select(d.id); zoomToRiding(d.id); });
+  ps.filter(d => R[d.id].minister).raise();
+  insetPaths.push(ps);
+  const cap = box.append("div").attr("class", "cap");
+  cap.append("span").text(name);
+  cap.append("button").text("zoom main map").on("click", () => zoomTo(b, 0.5));
+}
+
+let V = compute();
+function render() {
+  surfaceColor = css("--surface");
+  defs.selectAll("*").remove(); patterns.clear();
+  V = compute();
+  const f = d => fillFor(d.id, V[d.id]);
+  paths.attr("fill", f).attr("opacity", d => state.closeOnly && !R[d.id].close ? 0.45 : 1);
+  insetPaths.forEach(ps => ps.attr("fill", f));
+  renderLegend(); renderPies(); renderGroups(); renderMinisters(); renderRecipients(); renderMega(); renderTrend(); renderUnplaced(); renderTable(); renderDots(); renderMegaDots();
+  if (state.sel) select(state.sel, true); else panelIdle();
+}
+function renderLegend() {
+  const lg = d3.select("#legend").html("");
+  const steps = [0, 0.2, 0.4, 0.6, 0.8, 1];
+  const partyBlock = lg.append("div");
+  partyBlock.append("div").attr("class", "lab").text(`Colour = current ${C.rep}'s party · depth = ${state.metric === "pc" ? "$ per person, lightest to highest" : "change vs before, biggest cut to biggest rise"}`);
+  const row = partyBlock.append("div").attr("class", "swl");
+  for (const p of C.legendParties) {
+    const d = row.append("div");
+    d.append("div").attr("class", "ramp").selectAll("span").data(steps).join("span").style("background", t => tint(p, t));
+    d.append("div").attr("class", "small").text(PARTY[p]);
+  }
+  if (BUDGET && state.budget) {
+    const bd = lg.append("div");
+    bd.append("div").attr("class", "lab").text("Budget commitments");
+    const docsIn = state.budgetScope === "all" ? BUDGET.documents : [LATEST_BUDGET];
+    bd.append("div").attr("class", "small").html(`<svg width="14" height="14" aria-hidden="true" style="vertical-align:-2px"><circle cx="7" cy="7" r="5" class="bdot" fill="${css("--ink")}" stroke="${css("--surface")}"></circle></svg> ${C.level} named in ${docsIn.map(d => d.name.replace(/ \(.*\)/, "")).join(" or ")} (larger = more dollars named; faint = a city-wide item)`);
+  }
+  const hb = lg.append("div");
+  hb.append("div").attr("class", "lab").text(`Close in ${C.electionYear} (under ${M.close_margin} pts): stripes of the top two parties`);
+  if (C.ministers && Object.values(R).some(r => r.minister)) {
+    const mn = lg.append("div");
+    mn.append("div").attr("class", "lab").text("Cabinet");
+    mn.append("div").attr("class", "small").html(`<svg width="26" height="12" aria-hidden="true" style="vertical-align:-1px"><rect x="1" y="1" width="24" height="10" fill="none" stroke="currentColor" stroke-width="1.4" stroke-dasharray="3 2"/></svg> a minister's ${C.level} (${C.ministers.head}'s cabinet)`);
+  }
+  const mb = lg.append("div");
+  mb.append("div").attr("class", "lab").text("City insets");
+  mb.append("div").attr("class", "small").html(`<svg width="26" height="12" aria-hidden="true" style="vertical-align:-1px"><line x1="1" y1="6" x2="25" y2="6" stroke="currentColor" stroke-opacity=".55" stroke-dasharray="3 2"/></svg> municipal boundary &nbsp; <svg width="18" height="12" aria-hidden="true" style="vertical-align:-1px"><rect x="1" y="1" width="16" height="10" fill="currentColor" fill-opacity=".1" stroke="currentColor" stroke-opacity=".4" stroke-dasharray="1 2"/></svg> built-up area &nbsp; <span class="sw" style="background:var(--water)"></span>water`);
+  hb.append("div").html(`<svg width="60" height="14" aria-hidden="true"><rect width="60" height="14" rx="2" fill="${hatch(C.legendParties[0], C.legendParties[1], 0.7)}"></rect></svg>`);
+}
+
+// ---- tooltip & panel ----
+const tip = document.getElementById("tip");
+function showTip(e, n) {
+  const r = R[n], v = V[n];
+  tip.innerHTML = `<b>${r.name}</b><br>${r.rep} ${pill(r.rep_party)}${r.minister ? ` · <b>${r.minister.rank === "head" ? "head of government" : "cabinet"}</b>` : ""}<br>
+    ${C.electionYear}: ${r.margin_votes == null ? `${PARTY[r.party_won] || r.party_won}, acclaimed` : `${PARTY[r.party_won]} by ${r.margin_votes.toLocaleString()} votes (${r.margin_pts} pts)`}${r.close ? " · <b>close</b>" : ""}<br>
+    ${fmt$(v.after)} ${WIN.since} · ${fmtPc(v.pc)}/person/yr · ${fmtPct(v.chg)} vs before`;
+  tip.style.display = "block";
+  tip.style.left = Math.min(e.clientX + 14, innerWidth - 285) + "px"; tip.style.top = (e.clientY + 14) + "px";
+}
+function hideTip() { tip.style.display = "none"; }
+
+const featById = Object.fromEntries(D.geo.features.map(f => [f.id, f]));
+// A click on any grant or contract line in the panel (but not on its links or buttons) zooms to the open riding.
+document.getElementById("panel").addEventListener("click", ev => {
+  if (!state.sel || ev.target.closest("a, button, summary")) return;
+  if (ev.target.closest("ul.grants li")) zoomToRiding(state.sel);
+});
+function zoomToRiding(n) {
+  const [[w, s], [e, no]] = d3.geoBounds(featById[n]);
+  zoomTo([w, s, e, no], 0.5);
+  document.getElementById("svg").scrollIntoView({block: "nearest", behavior: "smooth"});
+}
+function select(n, quiet) {
+  state.sel = n;
+  if (!quiet && history.replaceState) history.replaceState(null, "", location.pathname + location.search + "#r=" + encodeURIComponent(n));
+  paths.classed("sel", d => d.id === n).filter(d => d.id === n).raise();
+  document.querySelectorAll("#tbl tbody tr").forEach(tr => tr.classList.toggle("sel", tr.dataset.n === n));
+  // Bring the row into view inside the table's own scroll box only; never scroll the page for it.
+  const row = document.querySelector(`#tbl tbody tr[data-n="${n}"]`);
+  if (row) { const wrap = row.closest(".tablewrap"); wrap.scrollTop = Math.max(0, row.offsetTop - wrap.clientHeight / 2); }
+  insetPaths.forEach(ps => ps.classed("sel", d => d.id === n).filter(d => d.id === n).raise());
+  const rankOf = Object.keys(R).filter(k => V[k].t != null).sort((a, b) => V[b].t - V[a].t);
+  const rank = rankOf.indexOf(n) + 1;
+  const r = R[n], v = V[n];
+  const shares = Object.entries(r.shares).map(([p, s]) => `${PARTY[p] || p} ${s}%`).join(" · ");
+  const switched = r.rep_party && r.rep_party !== r.party_won;
+  document.getElementById("panel").innerHTML = `
+    <h2 style="margin-bottom:2px"><span class="zname" onclick="zoomToRiding('${n}')" title="Zoom the map to ${r.name}">${r.name}</span> <button type="button" class="linkbtn" onclick="copyLink('${n}', this)" title="Copy a link that opens this ${C.level}">link</button></h2>
+    <div class="small muted">${r.region} · pop. ${r.population.toLocaleString()} (${C.popLabel})${r.wiki ? ` · <a href="${r.wiki}" target="_blank" rel="noopener">Wikipedia</a>` : ""}${r.poliwave ? ` · <a href="${r.poliwave}" target="_blank" rel="noopener">Poliwave projection</a>` : ""}</div>
+    <div class="small" style="margin-top:6px"><svg class="sw-big" width="44" height="18" aria-hidden="true"><rect width="44" height="18" fill="${fillFor(n, v)}"></rect></svg>
+      <span class="muted">map colour: ${r.close ? "close seat, striped " + PARTY[r.party_won] + " / " + PARTY[r.runnerup_party] : PARTY[r.rep_party || r.party_won]}${rank ? `, ${rank === 1 ? "deepest" : "#" + rank} of ${rankOf.length} by ${state.metric === "pc" ? "$ per person" : "change vs before"}` : ""}</span></div>
+    <p style="margin:10px 0 4px"><b>${r.rep}</b> ${pill(r.rep_party)}${switched ? ` <span class="tag">elected as ${PARTY[r.party_won]}</span>` : ""}${r.minister ? `<br><span class="tag">${r.minister.rank === "head" ? "" : "Cabinet: "}${r.minister.title}</span>` : ""}</p>
+    <div class="result" style="border-color:var(${PVAR[r.party_won]})">
+      <div><b>${r.winner}</b> (${PARTY[r.party_won]}) ${r.margin_votes == null ? "was acclaimed: no other candidate ran" : `won by <b>${r.margin_votes.toLocaleString()} votes</b> (${r.margin_pts} pts) over ${r.runnerup} (${PARTY[r.runnerup_party]})`}${r.close ? ' <span class="tag">close</span>' : ""}</div>
+      <div class="small muted">${shares}</div>
+    </div>
+    <div class="small muted">${moneyLabel()} ${WIN.since} (${WIN.start} to ${WIN.end}${WIN.early ? "; early figures: departments report grants a quarter or more late" : ", the last fully reported quarter"})</div>
+    <p class="big">${fmt$(v.after)}</p>
+    ${state.megaOn ? megaPanel(n) : ""}
+    <dl class="kv" style="margin-top:8px">
+      <dt>Per person per year</dt><dd>${fmtPc(v.pc)}</dd>
+      <dt>${C.beforeLabel}<br><span class="muted">(${WIN.before_start} to ${WIN.before_end})</span></dt><dd>${fmt$(v.before)} · ${fmtPc(v.pcb)}/person</dd>
+      <dt>Change</dt><dd>${fmtPct(v.chg)}</dd>
+      <dt>vs median riding</dt><dd>${v.score == null ? "–" : v.score.toFixed(2) + "×"}</dd>
+      <dt>Awards, everything included</dt><dd>${r.after_n.toLocaleString()} · ${fmt$(r.after_total)}</dd>
+    </dl>
+    <h2 style="margin-top:14px">${C.topProgsTitle}</h2>
+    <dl class="kv">${r.top_progs.map(([d, x]) => `<dt class="small">${d}</dt><dd>${fmt$(x)}</dd>`).join("") || "<dt>None</dt><dd></dd>"}</dl>
+    ${r.after_formula != null && C.formula && !state.dept ? `<div class="small muted">Of the adjusted ${fmt$(r.after_adj)} ${WIN.since}, <b>${fmt$(r.after_formula)}</b> is formula money and <b>${fmt$(r.after_adj - r.after_formula)}</b> discretionary${r.before_adj ? ` (before: ${fmt$(r.before_formula || 0)} formula of ${fmt$(r.before_adj)})` : ""}.</div>` : ""}
+    ${sparkline(r)}
+    ${CT && state.money !== "grants" && CT.ridings[n] ? contractsList(n) : ""}
+    ${state.megaOn ? "" : megaInRiding(n)}
+    <h2 style="margin-top:14px">${state.grants === "latest" ? C.topGrantsTitle.replace(/^Largest/, "Latest") : C.topGrantsTitle}
+      <span class="seg small" role="group" aria-label="Largest or latest" style="margin-left:8px;vertical-align:middle"><button type="button" data-g="largest" aria-pressed="${state.grants !== "latest"}" onclick="setGrants('largest')">Largest</button><button type="button" data-g="latest" aria-pressed="${state.grants === "latest"}" onclick="setGrants('latest')">Latest</button></span></h2>
+    ${r.latest_date ? `<div class="small muted">Newest award on record here: ${r.latest_date}${SER && SER.kind === "fiscal year" ? " (statements carry no dates, so \"latest\" is the latest fiscal year)" : ""}</div>` : ""}
+    <ul class="grants">${(state.grants === "latest" ? (r.latest_grants || r.top_grants) : r.top_grants).map(t => `<li><b>${fmt$(t.v)}</b> ${t.org && recordUrl(t) ? `<a href="${recordUrl(t)}" target="_blank" rel="noopener">${t.who}</a>` : t.src ? `<a href="${t.src}" target="_blank" rel="noopener" title="Open the source record">${t.who}</a>` : t.who}${t.n > 1 ? ` <span class="muted">(${t.n} payments)</span>` : ""}${t.flag ? ` <span class="tag">${FLAG[t.flag]}</span>` : ""}${t.how.includes("approx") ? ' <span class="tag">location approx.</span>' : ""}${t.formula ? ' <span class="tag" title="allocated by a published formula">formula</span>' : ""}<br><span class="muted">${t.prog}${t.dept ? " · " + t.dept : ""} · ${t.date}${t.city ? " · " + t.city : ""}${searchUrl(t.who) ? ` · <a href="${searchUrl(t.who)}" target="_blank" rel="noopener">${C.searchLabel}</a>` : ""}</span>${newsLine(t)}</li>`).join("") || "<li class='muted'>None recorded</li>"}</ul>
+    <p class="small muted">${C.linkNote}</p>
+    ${BUDGET ? budgetSection(n) : ""}`;
+  // Keep the reader at the map: the panel sits beside it on wide screens; on narrow ones bring the panel up.
+  if (!quiet) {
+    const mapTop = document.getElementById("svg").getBoundingClientRect().top;
+    if (innerWidth < 960) document.getElementById("panel").scrollIntoView({block: "start", behavior: "smooth"});
+    else if (mapTop < -40) document.getElementById("svg").scrollIntoView({block: "start", behavior: "smooth"});
+  }
+}
+
+// ---- the legislature: seats, leaders, dates, latest budget ----
+const LEGIS = D.legislature || null;
+const NAME_COLORS = {"Liberal": "#d71920", "Conservative": "#1b4c9e", "Progressive Conservative": "#1b4c9e", "United Conservative": "#1b4c9e",
+  "Saskatchewan Party": "#1b7a3e", "NDP": "#f37021", "Bloc Québécois": "#1aa7bd", "Green": "#3d9b35", "Progressive Tory": "#6a4c93", "Independent": "#6f6e69"};
+// Use the page's own party colours (which follow the theme) when the name matches one of them.
+const CODE_BY_NAME = {};
+for (const [code, pdef] of Object.entries(C.parties)) CODE_BY_NAME[pdef.name.toLowerCase()] = code;
+const partyColor = p => {
+  if (!p) return "#6f6e69";
+  const k = p.toLowerCase().replace(/^bc /, "");
+  const code = CODE_BY_NAME[k] || (k === "green" && (CODE_BY_NAME["bc green"] || CODE_BY_NAME["green"])) || null;
+  if (code) return `var(--p-${code})`;
+  return NAME_COLORS[p] || (p.startsWith("Conservative") ? NAME_COLORS.Conservative : "#6f6e69");
+};
+const fmtDateLong = s => s ? new Date(s + "T12:00:00").toLocaleDateString("en-CA", {year: "numeric", month: "long", day: "numeric"}) : "–";
+const fmtPer = v => v == null ? "–" : "$" + Math.round(v).toLocaleString();
+const fmtBn = v => v == null ? "–" : (Math.abs(v) >= 1000 ? `$${(v / 1000).toFixed(2)} trillion` : Math.abs(v) >= 1 ? `$${v.toFixed(1)} billion` : `$${Math.round(v * 1000)} million`);
+function renderLegislature() {
+  if (!LEGIS) return;
+  const J = LEGIS, total = J.seats_total;
+  const segs = J.standings.slice().sort((a, b) => b.seats - a.seats);
+  if (J.vacant) segs.push({party: "Vacant", seats: J.vacant, vacant: true});
+  // Seats: a wide hemicycle, government first from the left, majority marked.
+  const W = 560, H = 300, R0 = 110, R1 = 260;
+  const arc = d3.arc().innerRadius(R0).outerRadius(R1).padAngle(0.004);
+  const pie = d3.pie().sort(null).startAngle(-Math.PI / 2).endAngle(Math.PI / 2).value(d => d.seats)(segs);
+  const maj = Math.floor(total / 2) + 1, majAngle = -Math.PI / 2 + Math.PI * maj / total;
+  document.getElementById("seatsCard").hidden = false;
+  document.getElementById("seatsTitle").textContent = `${J.legislature}: ${total} seats`;
+  document.getElementById("hemicycle").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="${J.legislature}: seats by party">
+    <g transform="translate(${W / 2},${H - 20})">
+      ${pie.map(d => `<path d="${arc(d)}" fill="${d.data.vacant ? "var(--nodata)" : partyColor(d.data.party)}"><title>${d.data.party}: ${d.data.seats}</title></path>`).join("")}
+      ${pie.filter(d => d.endAngle - d.startAngle > 0.12).map(d => { const [x, y] = arc.centroid(d); return `<text x="${x}" y="${y}" text-anchor="middle" dy="0.35em" font-size="20" font-weight="600" fill="${d.data.vacant ? "var(--ink-2)" : "#fff"}">${d.data.seats}</text>`; }).join("")}
+      <line x1="${Math.sin(majAngle) * (R0 - 8)}" y1="${-Math.cos(majAngle) * (R0 - 8)}" x2="${Math.sin(majAngle) * (R1 + 10)}" y2="${-Math.cos(majAngle) * (R1 + 10)}" stroke="var(--ink)" stroke-width="2" stroke-dasharray="5 4"/>
+      <text x="${Math.sin(majAngle) * (R1 + 24)}" y="${-Math.cos(majAngle) * (R1 + 24)}" text-anchor="middle" font-size="12" fill="var(--ink-2)">majority ${maj}</text>
+      <text x="0" y="-36" text-anchor="middle" font-size="34" font-weight="600" fill="var(--ink)">${total}</text>
+      <text x="0" y="-14" text-anchor="middle" font-size="12" fill="var(--muted)">seats</text>
+    </g></svg>
+    <div class="seatlist">${segs.map(sg => `<span><span class="sw" style="background:${sg.vacant ? "var(--nodata)" : partyColor(sg.party)}"></span>${sg.party} ${sg.seats}</span>`).join("")}</div>
+    ${J.standings_note ? `<p class="fn" style="text-align:center">${J.standings_note}</p>` : ""}`;
+  const hog = J.head_of_government || {}, opp = J.opposition_leader;
+  const pillN = p => p ? `<span class="pill" style="background:${partyColor(p)}">${p}</span>` : "";
+  document.getElementById("leaders").innerHTML = `<dl>
+    <dt>${J.name === "Canada" ? "Prime Minister" : "Premier"}</dt><dd><b>${hog.name || "–"}</b> ${pillN(hog.party)}${hog.riding ? ` · ${hog.riding}` : ""}</dd>
+    ${opp ? `<dt>Opposition leader</dt><dd>${opp.name || '<span class="muted">to be named</span>'} ${pillN(opp.party)}${opp.riding ? ` · ${opp.riding}` : ""}${opp.note ? ` <span class="muted small">(${opp.note})</span>` : ""}</dd>` : ""}
+    ${(J.other_leaders || []).map(l => `<dt>${(l.party || "").split(" (")[0]}</dt><dd>${l.name}${l.riding ? ` · ${l.riding}` : ' <span class="muted">· no seat</span>'}${l.note ? ` <span class="muted small">(${l.note})</span>` : ""}</dd>`).join("")}
+    <dt>Last election</dt><dd>${fmtDateLong(J.last_election)}</dd>
+    <dt>Next election</dt><dd>${J.next_election ? fmtDateLong(J.next_election) : "No fixed date"}${J.next_election_note ? `<br><span class="muted small">${J.next_election_note}</span>` : ""}</dd>
+    <dt>Standings as of</dt><dd>${fmtDateLong(J.as_of)} · <a href="${(J.sources || {}).standings || "#"}" target="_blank" rel="noopener">source</a></dd>
+  </dl>`;
+
+  // Budget: this government's own numbers first, then its history, then (behind a toggle) the others.
+  // Territories have no budget block in the legislature record; build the tiles from the fiscal history's latest year instead.
+  const lastH = J.history && J.history.years && J.history.years.length ? J.history.years[J.history.years.length - 1] : null;
+  const b = J.budget || (lastH ? {date: null, title: `Budget ${lastH.year} (from the fiscal history; territorial budgets are not consolidated)`, year: lastH.year, deficit_billions: lastH.balance_billions == null ? null : -lastH.balance_billions,
+    net_debt_billions: lastH.net_debt_billions, debt_measure: lastH.net_debt_billions != null && lastH.net_debt_billions < 0 ? "Net financial assets (more financial assets than debt), stored as a negative net debt" : "", debt_to_gdp_pct: null} : null), pop = J.population;
+  if (!b) return;
+  document.getElementById("budgetCard").hidden = false;
+  document.getElementById("budgetTitle").textContent = `${J.name === "Canada" ? "Federal" : J.name} budget`;
+  const per = (v, p) => v == null ? null : 1e9 * v / p;
+  const surplusNow = /SURPLUS/i.test(b.deficit_note || "");
+  document.getElementById("budgetSub").innerHTML = `${b.title || ""}${b.date ? `, tabled ${fmtDateLong(b.date)}` : ""} for ${b.year}.${J.name === "Canada" ? " Budget 2026 is due on 5 November 2026." : ""}`;
+  document.getElementById("kpis").innerHTML = `
+    <div class="kpi ${surplusNow ? "surplus" : "deficit"}"><div class="lab">${surplusNow ? "Budgeted deficit, now a surplus" : "Deficit this year"}</div><div class="big">${fmtBn(b.deficit_billions)}</div><div class="per">${fmtPer(per(b.deficit_billions, pop))} per person</div>${b.deficit_note ? `<div class="note">${b.deficit_note}</div>` : ""}</div>
+    <div class="kpi debt"><div class="lab">${J.name === "Canada" ? "Federal debt (accumulated deficit)" : b.net_debt_billions != null && b.net_debt_billions < 0 ? "Net financial assets" : "Net debt"}, ${b.net_debt_billions != null && b.net_debt_billions < 0 ? "assets beyond what's owed" : "what's owed in total"}</div><div class="big">${fmtBn(b.net_debt_billions == null ? null : Math.abs(b.net_debt_billions))}</div><div class="per"><b>${fmtPer(per(b.net_debt_billions, pop))}</b> per person</div><div class="note">${b.debt_measure || ""}</div></div>
+    <div class="kpi"><div class="lab">Debt to GDP</div><div class="big">${b.debt_to_gdp_pct == null ? "–" : b.debt_to_gdp_pct + "%"}</div>${b.general_government_net_debt_to_gdp_pct != null ? `<div class="per">${b.general_government_net_debt_to_gdp_pct}% for all governments together, counting CPP and QPP assets (IMF measure)</div>` : ""}${equalizationLine(J)}</div>`;
+  // (equalization text lives in equalizationLine, defined below renderLegislature)
+  // History: grouped bars per year (revenue black, spending maroon, balance green/red) with trend lines,
+  // years along the bottom, net debt noted under each year.
+  const Hs = J.history;
+  if (Hs && Hs.years && Hs.years.length) {
+    const ys = Hs.years;
+    const W2 = 820, H2 = 320, m = {t: 24, r: 16, b: 58, l: 56};
+    const x = d3.scaleBand().domain(ys.map(y => y.year)).range([m.l, W2 - m.r]).paddingInner(0.3).paddingOuter(0.15);
+    const bw = x.bandwidth() / 3;
+    const top = d3.max(ys, y => Math.max(y.revenue_billions || 0, y.expense_billions || 0, y.balance_billions || 0));
+    const bottom = d3.min(ys, y => Math.min(0, y.balance_billions || 0));
+    const yS = d3.scaleLinear().domain([bottom * 1.15, top * 1.08]).nice().range([H2 - m.b, m.t]);
+    const SERIES = [
+      {key: "revenue_billions", label: "Revenue", color: "var(--ink)"},
+      {key: "expense_billions", label: "Spending", color: "#7a1f2b"},
+      {key: "balance_billions", label: "Surplus (green) or deficit (red)", color: null},
+    ];
+    const col = (sr, v) => sr.color || (v >= 0 ? "var(--surplus)" : "var(--deficit)");
+    const ticks = yS.ticks(5);
+    const bars = ys.map(y => SERIES.map((sr, i) => { const v = y[sr.key]; if (v == null) return ""; const bx = x(y.year) + i * bw;
+      return `<rect x="${bx}" y="${yS(Math.max(0, v))}" width="${bw - 2}" height="${Math.abs(yS(v) - yS(0))}" fill="${col(sr, v)}" opacity="${y.status === "forecast" ? 0.55 : 0.9}"><title>${y.year} ${sr.label}: ${fmtBn(v)}</title></rect>`; }).join("")).join("");
+    // Value labels drawn last, with a surface-coloured halo so lines never run through the digits.
+    const labels = ys.map(y => SERIES.map((sr, i) => { const v = y[sr.key]; if (v == null) return ""; const bx = x(y.year) + i * bw;
+      return `<text x="${bx + (bw - 2) / 2}" y="${v >= 0 ? yS(v) - 5 : yS(v) + 12}" text-anchor="middle" font-size="10" font-weight="600" fill="var(--ink)" stroke="var(--surface)" stroke-width="3" paint-order="stroke" stroke-linejoin="round">${v >= 0 ? "" : "−"}${Math.abs(v) >= 100 ? Math.round(Math.abs(v)) : Math.abs(v).toFixed(1)}</text>`; }).join("")).join("");
+    const lines = SERIES.map((sr, i) => {
+      const pts = ys.filter(y => y[sr.key] != null).map(y => [x(y.year) + i * bw + (bw - 2) / 2, yS(y[sr.key]), y[sr.key]]);
+      if (!sr.color) return pts.slice(1).map((p, k) => `<line x1="${pts[k][0]}" y1="${pts[k][1]}" x2="${p[0]}" y2="${p[1]}" stroke="${p[2] >= 0 ? "var(--surplus)" : "var(--deficit)"}" stroke-width="1.2" stroke-dasharray="4 3"/>`).join("")
+        + pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${p[2] >= 0 ? "var(--surplus)" : "var(--deficit)"}"/>`).join("");
+      return `<polyline points="${pts.map(p => p.slice(0, 2).join(",")).join(" ")}" fill="none" stroke="${sr.color}" stroke-width="1.2" stroke-dasharray="4 3"/>` + pts.map(p => `<circle cx="${p[0]}" cy="${p[1]}" r="3" fill="${sr.color}"/>`).join("");
+    }).join("");
+    document.getElementById("history").hidden = false;
+    document.getElementById("historyTitle").textContent = "Last five years: revenue, spending and the balance ($ billions)";
+    document.getElementById("historyChart").innerHTML = `<svg viewBox="0 0 ${W2} ${H2}" role="img" aria-label="Revenue, spending and balance by year" style="width:100%;height:auto;display:block">
+      ${ticks.map(t => `<line x1="${m.l}" x2="${W2 - m.r}" y1="${yS(t)}" y2="${yS(t)}" stroke="var(--grid)"/><text x="${m.l - 6}" y="${yS(t)}" dy="0.35em" text-anchor="end" font-size="10" fill="var(--muted)">${t}</text>`).join("")}
+      <line x1="${m.l}" x2="${W2 - m.r}" y1="${yS(0)}" y2="${yS(0)}" stroke="var(--ink)" stroke-width="1.2"/>
+      ${bars}${lines}${labels}
+      ${ys.map(y => `<text x="${x(y.year) + x.bandwidth() / 2}" y="${H2 - m.b + 16}" text-anchor="middle" font-size="12" font-weight="600" fill="var(--ink)">${y.year}${y.status === "forecast" ? "*" : ""}</text>
+        ${y.net_debt_billions != null ? `<text x="${x(y.year) + x.bandwidth() / 2}" y="${H2 - m.b + 31}" text-anchor="middle" font-size="10" fill="var(--deficit)">debt ${fmtBn(y.net_debt_billions)}</text>` : ""}`).join("")}
+      <g transform="translate(${m.l},${H2 - 8})" font-size="11" fill="var(--ink-2)">
+        <rect width="10" height="10" y="-9" fill="var(--ink)"/><text x="14">Revenue</text>
+        <rect width="10" height="10" y="-9" x="80" fill="#7a1f2b"/><text x="94">Spending</text>
+        <rect width="10" height="10" y="-9" x="166" fill="var(--surplus)"/><text x="180">Surplus</text>
+        <rect width="10" height="10" y="-9" x="238" fill="var(--deficit)"/><text x="252">Deficit</text>
+        <text x="310">· "debt" under each year is the net debt at year end · * forecast, bars faded</text>
+      </g></svg>
+    <p class="fn">${Hs.basis || ""} Sources: ${[...new Set(ys.map(y => y.source).filter(Boolean))].map((u, i) => `<a href="${u}" target="_blank" rel="noopener">${i + 1}</a>`).join(", ")}.</p>`;
+  }
+  // Comparison across governments: Canada first, then provinces high to low; the page's own government highlighted.
+  const cmp = J.compare || [];
+  const metric = (title, f, fmtv, amt, surplusTest) => {
+    const rows = cmp.map(c => ({name: c.name, v: f(c), amt: amt(c), me: c.name === J.name, surplus: surplusTest ? surplusTest(c) : false})).filter(r => r.v != null)
+      .sort((x, y) => (x.name === "Canada" ? -1 : y.name === "Canada" ? 1 : y.v - x.v));
+    const max = d3.max(rows, r => r.v) || 1;
+    return `<div class="fb"><h3>${title}</h3>${rows.map(r => `<div class="r${r.me ? " me" : ""}"><span>${r.name === "Canada" ? "Canada (federal)" : r.name}</span><div class="bar${r.surplus ? " surplus" : ""}" style="width:${100 * r.v / max}%"></div><span class="v">${fmtv(r.v)}<br><span class="amt">${r.amt}</span></span></div>`).join("")}</div>`;
+  };
+  const barsHtml =
+    metric("Deficit per person, this year's budget", c => per(c.budget.deficit_billions, c.population), fmtPer, c => fmtBn(c.budget.deficit_billions), c => /SURPLUS/i.test(c.budget.deficit_note || "")) +
+    metric("Net debt per person (what's owed in total)", c => per(c.budget.net_debt_billions, c.population), fmtPer, c => fmtBn(c.budget.net_debt_billions)) +
+    metric("Net debt to GDP", c => c.budget.debt_to_gdp_pct, v => v + "%", c => c.budget.year);
+  const fn = `Each government's own latest budget figure; green marks a budgeted deficit that the latest quarterly update has turned into a surplus. Debt measures differ (net debt, taxpayer-supported debt, net financial debt, accumulated deficit), so compare ratios with care. Per person uses Statistics Canada's ${fmtDateLong(J.population_date)} estimates.`;
+  if (J.name === "Canada") {
+    document.getElementById("compareCard").hidden = false;
+    document.getElementById("fiscbarsBottom").innerHTML = barsHtml;
+    document.getElementById("compareFn").innerHTML = fn;
+  } else {
+    document.getElementById("compare").hidden = false;
+    document.getElementById("fiscbars").innerHTML = barsHtml;
+  }
+  document.getElementById("budgetFn").innerHTML = `${J.name === "Canada" ? "" : fn + " "}Sources: ${["budget", "population"].filter(k => (J.sources || {})[k]).map(k => `<a href="${J.sources[k]}" target="_blank" rel="noopener">${k}</a>`).join(", ")}.${C.spendsUrl ? ` Full spending breakdown: <a href="${C.spendsUrl}" target="_blank" rel="noopener">Canada Spends</a>.` : ""}`;
+}
+function equalizationLine(J) {
+  const E = J.equalization;
+  if (!E) return "";
+  const perM = (m) => "$" + Math.round(1e6 * m / J.population).toLocaleString();
+  const M = m => m >= 1000 ? `$${(m / 1000).toFixed(1)} billion` : `$${m} million`;
+  if (J.name === "Canada") {
+    const recips = Object.entries(E.recipients).sort((a, b) => b[1] - a[1]).map(([k, v]) => `${k} ${M(v)}`).join(", ");
+    return `<div class="note" style="margin-top:8px"><b>Equalization paid out, ${E.year}: ${M(E.total)}</b> (${perM(E.total)} per Canadian; ${M(E.prev_total)} in ${E.prev_year}). Recipients: ${recips}. <a href="${E.source}" target="_blank" rel="noopener">Finance Canada</a></div>`;
+  }
+  if (!E.amount) return `<div class="note" style="margin-top:8px"><b>Equalization, ${E.year}: none.</b> ${J.name} is a contributing province (also received nothing in ${E.prev_year}).${E.cht != null ? ` Canada Health Transfer ${M(E.cht)}, Canada Social Transfer ${M(E.cst)}.` : ""} <a href="${E.source}" target="_blank" rel="noopener">Finance Canada</a></div>`;
+  return `<div class="note" style="margin-top:8px"><b>Equalization received, ${E.year}: ${M(E.amount)}</b> (${perM(E.amount)} per person; ${M(E.prev_amount)} in ${E.prev_year}).${E.cht != null ? ` Plus Canada Health Transfer ${M(E.cht)} and Canada Social Transfer ${M(E.cst)}.` : ""} <a href="${E.source}" target="_blank" rel="noopener">Finance Canada</a></div>`;
+}
+renderLegislature();
+
+// ---- budget commitments naming a riding ----
+function budgetSection(n) {
+  const items = budgetItems(n);
+  const docsIn = state.budgetScope === "all" ? BUDGET.documents : [LATEST_BUDGET];
+  const docs = docsIn.map(d => `<a href="${d.url}" target="_blank" rel="noopener">${d.name}</a>`).join(" or ");
+  const scope = state.budgetScope === "all" ? `since the ${C.electionYear} election` : "in the latest budget document";
+  if (!items.length) return `<h2 style="margin-top:14px">Budget commitments ${scope}</h2><p class="small muted">${docs} ${docsIn.length > 1 ? "do not name" : "does not name"} a place in this ${C.level}.</p>`;
+  return `<h2 style="margin-top:14px">Budget commitments naming this ${C.level} ${scope}</h2>
+    <ul class="budget">${items.map(i => `<li><b>${i.amount_millions == null ? "Amount not stated" : "$" + (i.amount_millions >= 1000 ? (i.amount_millions / 1000).toFixed(1) + "B" : i.amount_millions + "M")}</b>${i.years ? ` <span class="muted">· ${i.years}</span>` : ""}${i.city_wide ? ' <span class="tag">city-wide</span>' : ""} <span class="tag">${i.kind}</span><br>${i.text}<br><span class="muted">${i.department} · <a href="${i.url}" target="_blank" rel="noopener">${i.budget}, section</a></span></li>`).join("")}</ul>
+    <p class="small muted">${BUDGET.next}</p>`;
+}
+
+// ---- pies: who gets it ----
+const SEQ_BLUE = ["#cde2fb", "#b7d3f6", "#9ec5f4", "#86b6ef", "#6da7ec", "#5598e7", "#3987e5", "#2a78d6", "#256abf", "#1c5cab", "#184f95", "#104281", "#0d366b"];
+function pie(container, title, items, note) {
+  // items: [{label, value, pop, color}], already in the order the slices should run clockwise from 12 o'clock.
+  const total = d3.sum(items, d => d.value) || 1;
+  const totalPop = d3.sum(items, d => d.pop) || 1;
+  const avg = total / totalPop / YEARS;
+  const box = container.append("div").attr("class", "pie");
+  box.append("h3").text(title);
+  const svgp = box.append("svg").attr("viewBox", "0 0 170 170").attr("role", "img").attr("aria-label", title);
+  const arcs = d3.pie().sort(null).value(d => d.value)(items);
+  const arc = d3.arc().innerRadius(38).outerRadius(82);
+  const gg = svgp.append("g").attr("transform", "translate(85,85)");
+  gg.selectAll("path").data(arcs).join("path").attr("d", arc).attr("fill", d => d.data.color).attr("stroke", css("--surface")).attr("stroke-width", 1.5)
+    .append("title").text(d => `${d.data.label}: ${fmt$(d.data.value)} (${(100 * d.data.value / total).toFixed(1)}%)`);
+  gg.selectAll("text").data(arcs.filter(d => d.endAngle - d.startAngle > 0.35)).join("text")
+    .attr("transform", d => `translate(${arc.centroid(d)})`).attr("text-anchor", "middle").attr("dy", "0.35em")
+    .attr("font-size", 10).attr("fill", "#fff").attr("font-weight", 600).text(d => d.data.short || d.data.label);
+  const leg = box.append("div").attr("class", "leg");
+  for (const t of ["", "", "share of $", "share of people"]) leg.append("span").attr("class", "h").text(t);
+  for (const it of items) {
+    leg.append("span").attr("class", "sw").style("background", it.color);
+    leg.append("span").text(it.label);
+    leg.append("span").attr("class", "n").text(`${fmt$(it.value)} · ${(100 * it.value / total).toFixed(0)}%`);
+    leg.append("span").attr("class", "n").text(`${(100 * it.pop / totalPop).toFixed(0)}%`);
+  }
+  // Per resident: the fair comparison, since parties and provinces hold very different populations.
+  const bars = box.append("div").attr("class", "pcbars");
+  const maxPc = d3.max(items, it => it.value / (it.pop || 1) / YEARS) || 1;
+  for (const it of items) {
+    const pc = it.value / (it.pop || 1) / YEARS;
+    bars.append("span").text(it.label);
+    bars.append("div").attr("class", "bar").style("width", `${100 * pc / maxPc}%`).style("background", it.color);
+    bars.append("span").attr("class", "v").text(fmtPc(pc));
+  }
+  bars.append("div").attr("class", "avg").text(`Per resident per year, population ${C.popLabel}. Average across all ${C.levelPlural}: ${fmtPc(avg)}.`);
+  if (note) box.append("div").attr("class", "small muted").style("grid-column", "1 / -1").text(note);
+}
+function renderPies() {
+  const el = d3.select("#pies").html("");
+  const byParty = {}, popParty = {};
+  for (const n of Object.keys(R)) { const p = R[n].rep_party || "IND"; byParty[p] = (byParty[p] || 0) + V[n].after; popParty[p] = (popParty[p] || 0) + R[n].population; }
+  const partyItems = Object.entries(byParty).sort((a, b) => b[1] - a[1]).map(([p, v]) => ({label: PARTY[p] || p, short: p, value: v, pop: popParty[p], color: tint(p, 1)}));
+  pie(el, `By the current ${C.rep}'s party`, partyItems, `Grants ${WIN.since}, summed over the ${C.levelPlural} each party now holds. If money followed people evenly, each party's share of dollars would match its share of people and the per-resident bars would be level.`);
+  if (C.regionOrder) {
+    const byRegion = {}, popRegion = {};
+    for (const n of Object.keys(R)) { const key = C.regionGroup[R[n].region] || R[n].region; byRegion[key] = (byRegion[key] || 0) + V[n].after; popRegion[key] = (popRegion[key] || 0) + R[n].population; }
+    const items = C.regionOrder.filter(r => byRegion[r]).map((r, i) => ({label: r, short: C.regionShort[r] || r, value: byRegion[r], pop: popRegion[r], color: SEQ_BLUE[Math.round(i * (SEQ_BLUE.length - 1) / Math.max(1, C.regionOrder.length - 1))]}));
+    pie(el, "By province", items, "Slices run clockwise from the North: Atlantic on the right, Quebec and Ontario at the bottom, the Prairies and BC on the left.");
+  }
+  document.getElementById("pieNote").textContent = `${state.dept || C.filterAll}${state.natl && !state.dept ? ", everything included" : ""}; the pies follow the filters above.`;
+}
+
+// ---- four-group comparison ----
+function renderGroups() {
+  const names = C.groups;
+  const rows = names.map(gname => {
+    const ns = Object.keys(R).filter(n => R[n].group === gname);
+    const chg = ns.map(n => V[n].chg).filter(x => x != null);
+    return {gname, count: ns.length, after: d3.median(ns, n => V[n].pc), before: d3.median(ns, n => V[n].pcb), chg: d3.median(chg), total: d3.sum(ns, n => V[n].after)};
+  });
+  const max = d3.max(rows, r => Math.max(r.after, r.before)) || 1;
+  document.getElementById("groupNote").innerHTML = `Median ${C.level} in each group, ${state.dept || C.filterAll.toLowerCase()}${state.natl && !state.dept ? ", everything included" : ""}${state.disc && !state.dept ? ", discretionary money only" : ""}${CT && state.money !== "grants" ? (state.money === "both" ? ", grants and contracts together" : ", federal contracts") : ""}. ${C.groupNote} Lighter bar: ${C.beforeLabel.toLowerCase()}; full bar: ${WIN.since}.`;
+  document.getElementById("groups").innerHTML = rows.map(r => { const gp = C.groupParty[r.gname]; const cA = gp ? tint(gp, 1) : "var(--after)", cB = gp ? tint(gp, 0.35) : "var(--before)"; return `<div>
+    <h3>${gp ? `<span class="sw" style="background:${cA}"></span>` : ""}${r.gname} <span class="muted small">· ${r.count} ${C.levelPlural}</span></h3>
+    <div class="barrow"><span>Before</span><div class="bar" style="width:${100 * r.before / max}%;background:${cB}"></div><span class="v">${fmtPc(r.before)}</span></div>
+    <div class="barrow"><span>After</span><div class="bar" style="width:${100 * r.after / max}%;background:${cA}"></div><span class="v">${fmtPc(r.after)}</span></div>
+    <div class="small muted">per person per year · median change ${fmtPct(r.chg)} · total ${fmt$(r.total)}</div></div>`; }).join("");
+}
+
+// Ministers vs the rest: the classic pork test, medians per person before and after.
+function renderMinisters() {
+  const card = document.getElementById("ministersCard");
+  if (!C.ministers || !Object.values(R).some(r => r.minister)) { card.hidden = true; return; }
+  card.hidden = false;
+  const gp = C.ministers.govParty;
+  const sets = [
+    ["Cabinet ministers", n => R[n].minister, tint(gp, 1), tint(gp, 0.35)],
+    [`Government ${C.rep}s not in cabinet`, n => !R[n].minister && R[n].rep_party === gp, tint(gp, 0.6), tint(gp, 0.2)],
+    [`Opposition ${C.rep}s`, n => R[n].rep_party && R[n].rep_party !== gp, "var(--after)", "var(--before)"],
+  ];
+  const rows = sets.map(([gname, test, cA, cB]) => {
+    const ns = Object.keys(R).filter(test);
+    const chg = ns.map(n => V[n].chg).filter(x => x != null);
+    return {gname, cA, cB, count: ns.length, after: d3.median(ns, n => V[n].pc), before: d3.median(ns, n => V[n].pcb), chg: d3.median(chg), total: d3.sum(ns, n => V[n].after)};
+  });
+  const max = d3.max(rows, r => Math.max(r.after || 0, r.before || 0)) || 1;
+  document.getElementById("ministersNote").innerHTML = `Median ${C.level} in each group, ${state.dept || C.filterAll.toLowerCase()}${state.natl && !state.dept ? ", everything included" : ""}; dashed outlines on the map mark the ministers' ${C.levelPlural}. ${C.ministers.head}'s cabinet as of ${C.ministers.as_of}${C.ministers.note ? "; " + C.ministers.note : ""}. ${C.ministers.source ? `<a href="${C.ministers.source}" target="_blank" rel="noopener">Source</a>.` : ""} Ministers do not sign the grants in their own ridings, so a gap is a signal to look into, not proof.`;
+  document.getElementById("ministers").innerHTML = rows.map(r => `<div>
+    <h3><span class="sw" style="background:${r.cA}"></span>${r.gname} <span class="muted small">· ${r.count} ${C.levelPlural}</span></h3>
+    <div class="barrow"><span>Before</span><div class="bar" style="width:${100 * (r.before || 0) / max}%;background:${r.cB}"></div><span class="v">${fmtPc(r.before)}</span></div>
+    <div class="barrow"><span>After</span><div class="bar" style="width:${100 * (r.after || 0) / max}%;background:${r.cA}"></div><span class="v">${fmtPc(r.after)}</span></div>
+    <div class="small muted">per person per year · median change ${fmtPct(r.chg)} · total ${fmt$(r.total)}</div></div>`).join("");
+}
+
+// ---- recipients: search any payee, or the top 50 since the election ----
+const RECIPS = D.recipients || [];
+// ---- megacontracts ($100M+): listed rather than mapped ----
+function megaDeptMatch(c) { return !state.dept || state.dept.startsWith(c.dept) || c.dept.startsWith(state.dept); }
+function megaDays(c) {
+  const d = Math.round((new Date(c.date + "T12:00:00") - new Date(M.election + "T12:00:00")) / 864e5);
+  return d === 0 ? "on election day" : d < 0 ? `${-d} days before the election` : `${d} days after the election`;
+}
+function megaSeat(n) {
+  const r = R[n];
+  const held = r.party_won === GOV ? "government" : "opposition";
+  return `${r.name}: ${PARTY[r.party_won] || r.party_won} won it in ${C.electionYear} by ${r.margin_pts} pts (${r.close ? "close" : "safe"} ${held} seat)${r.rep_party && r.rep_party !== r.party_won ? `, now held by ${PARTY[r.rep_party] || r.rep_party}` : ""}`;
+}
+function megaTop(c) { return Object.entries(c.ridings || {}).filter(([n]) => R[n]).sort((a, b) => b[1] - a[1]).map(([n]) => n)[0] || null; }
+function renderMegaDots() {
+  if (!MEGA.length) return;
+  const feat = Object.fromEntries(D.geo.features.map(f => [f.id, f]));
+  const agg = {};
+  if (state.megaOn) for (const c of MEGA) {
+    if (!megaDeptMatch(c)) continue;
+    for (const [n, sh] of Object.entries(c.ridings || {})) {
+      if (!feat[n]) continue;
+      const k = n + "|" + c.window, a = agg[k] || (agg[k] = {n, w: c.window, v: 0, items: []});
+      a.v += c.v * sh; a.items.push(c);
+    }
+  }
+  const rows = Object.values(agg).sort((a, b) => b.v - a.v);
+  megaLayer.selectAll("circle").data(rows, d => d.n + d.w).join("circle")
+    .attr("class", d => "mdot " + d.w)
+    .attr("transform", d => `translate(${path.centroid(feat[d.n])})`)
+    .attr("data-r", d => Math.min(26, 4 + 3.2 * Math.sqrt(d.v / 1e8)))
+    .attr("r", function () { return +this.dataset.r / zoomK; })
+    .on("click", (ev, d) => { ev.stopPropagation(); select(d.n); zoomToRiding(d.n); })
+    .selectAll("title").data(d => [d]).join("title")
+    .text(d => `${R[d.n].name}: ${fmt$(d.v)} in ${d.items.length} megacontract${d.items.length > 1 ? "s" : ""} ${d.w === "after" ? WIN.since : "in " + WIN.beforeName}\n` + d.items.map(c => `${fmt$(c.v)} ${c.who} (${c.date})`).join("\n"));
+}
+function megaSplit() {
+  const box = w => {
+    const xs = MEGA.filter(c => c.window === w && megaDeptMatch(c));
+    let gov = 0, opp = 0, close = 0, none = 0;
+    for (const c of xs) {
+      const sh = Object.entries(c.ridings || {}).filter(([n]) => R[n]);
+      if (!sh.length) { none += c.v; continue; }
+      for (const [n, s] of sh) { const v = c.v * s; if (R[n].party_won === GOV) gov += v; else opp += v; if (R[n].close) close += v; }
+    }
+    const tot = gov + opp + none || 1;
+    const seg = (v, col, t) => v > 0 ? `<span style="width:${100 * v / tot}%;background:${col}" title="${t}: ${fmt$(v)}"></span>` : "";
+    return `<div class="box"><b>${w === "after" ? "Since the election" : "Year before the election"}</b> <span class="muted small">${xs.length} contracts, ${fmt$(gov + opp + none)}</span>
+      <div class="bar">${seg(gov, `var(${PVAR[GOV]})`, "government seats")}${seg(opp, "var(--ink-2)", "opposition seats")}${seg(none, "var(--axis)", "not placed")}</div>
+      <div class="small">${pill(GOV)} seats ${fmt$(gov)} · opposition seats ${fmt$(opp)}${none ? ` · not placed ${fmt$(none)}` : ""}<br><span class="muted">in close seats (under ${M.close_margin || 10} pts): ${fmt$(close)}</span></div></div>`;
+  };
+  return box("after") + box("before");
+}
+function megaChart() {
+  const el = document.getElementById("megaChart");
+  const xs = MEGA.filter(megaDeptMatch);
+  if (!xs.length) { el.innerHTML = ""; return; }
+  const W = 760, H = 230, m = {l: 58, r: 14, t: 16, b: 28};
+  const x = d3.scaleTime().domain([new Date(MEGA_BEFORE[0] + "T00:00:00"), new Date(WIN.end + "T23:59:59")]).range([m.l, W - m.r]);
+  const y = d3.scaleLog().domain([1e8, d3.max(xs, c => c.v) * 1.25]).range([H - m.b, m.t]);
+  const svgc = d3.create("svg").attr("viewBox", `0 0 ${W} ${H}`).attr("role", "img").attr("aria-label", "Megacontracts by award date and value");
+  svgc.append("g").attr("transform", `translate(0,${H - m.b})`).call(d3.axisBottom(x).ticks(d3.timeMonth.every(3)).tickFormat(d3.timeFormat("%b %Y")).tickSizeOuter(0)).call(a => a.selectAll("text").attr("font-size", 10));
+  svgc.append("g").attr("transform", `translate(${m.l},0)`).call(d3.axisLeft(y).tickValues([1e8, 3e8, 1e9, 3e9, 1e10].filter(v => v <= y.domain()[1])).tickFormat(fmt$).tickSizeOuter(0)).call(a => a.selectAll("text").attr("font-size", 10));
+  const ex = x(new Date(M.election + "T12:00:00"));
+  svgc.append("line").attr("x1", ex).attr("x2", ex).attr("y1", m.t - 6).attr("y2", H - m.b).attr("stroke", "var(--ink)").attr("stroke-dasharray", "4 3");
+  svgc.append("text").attr("class", "lbl").attr("x", ex + 4).attr("y", m.t).text(`Election ${M.election}`);
+  const col = c => { const n = megaTop(c); return n ? `var(${PVAR[R[n].party_won]})` : "var(--axis)"; };
+  svgc.append("g").selectAll("circle").data(xs.slice().sort((a, b) => b.v - a.v)).join("circle")
+    .attr("cx", c => x(new Date(c.date + "T12:00:00"))).attr("cy", c => y(c.v)).attr("r", 6)
+    .attr("fill", col).attr("fill-opacity", 0.85)
+    .attr("stroke", c => { const n = megaTop(c); return n && R[n].close ? "var(--ink)" : "var(--surface)"; })
+    .attr("stroke-width", c => { const n = megaTop(c); return n && R[n].close ? 2.2 : 1; })
+    .style("cursor", c => megaTop(c) ? "pointer" : "default")
+    .on("click", (ev, c) => { const n = megaTop(c); if (n) { select(n); zoomToRiding(n); } })
+    .append("title").text(c => { const n = megaTop(c); return `${c.who}: ${fmt$(c.v)}, awarded ${c.date} (${megaDays(c)})\n${c.desc || ""} · ${c.dept}\n${n ? megaSeat(n) : "not placed in a riding: " + c.why}`; });
+  svgc.append("g").selectAll("text").data(xs.slice().sort((a, b) => b.v - a.v).slice(0, 5)).join("text").attr("class", "lbl")
+    .attr("x", c => x(new Date(c.date + "T12:00:00")) + 8).attr("y", c => y(c.v) + 3)
+    .text(c => c.who.replace(/\b(inc|ltd|limited|corporation|corp|co|canada|limited partnership)\b\.?/gi, "").replace(/[ ,.]+$/, "").slice(0, 26));
+  el.innerHTML = ""; el.appendChild(svgc.node());
+  document.getElementById("megaChartNote").innerHTML = `Each dot is one contract, placed by award date and value (log scale). Colour: the party that won the vendor's ${C.level} in ${C.electionYear}; dark ring: a close seat; grey: not placed in a ${C.level}. Click a dot to open its ${C.level}.`;
+}
+function moneyLabel() {
+  if (!CT || state.money === "grants") return "Grants";
+  const big = state.megaOn ? ", megacontracts included" : "";
+  return state.money === "contracts" ? `Contracts${big}` : `Grants and contracts${big}`;
+}
+// Compact megacontract line for the side panel; `here` marks the riding the panel is about.
+function megaLi(c, here) {
+  const seats = Object.entries(c.ridings || {}).filter(([n]) => R[n]).sort((a, b) => b[1] - a[1]);
+  const chips = seats.length
+    ? seats.map(([n, sh]) => n === here ? `<button type="button" class="mchip" onclick="zoomToRiding('${n}')" title="Zoom the map to ${R[n].name}"><i style="background:var(${PVAR[R[n].party_won]})"></i><b>${R[n].name}</b>${sh < 1 ? ` ${Math.round(sh * 100)}%` : ""}</button>` : `<button type="button" class="mchip" onclick="select('${n}'); zoomToRiding('${n}')" title="${megaSeat(n)}"><i style="background:var(${PVAR[R[n].party_won]})"></i>${R[n].name}${sh < 1 ? ` ${Math.round(sh * 100)}%` : ""}</button>`).join("")
+    : `<span class="muted">not placed: ${c.why}</span>`;
+  const g = c.orig && Math.abs(c.v - c.orig) >= 1 ? ` · originally ${fmt$(c.orig)} (${c.v >= c.orig ? "+" : ""}${Math.round(100 * (c.v - c.orig) / c.orig)}%)` : "";
+  return `<li><b>${fmt$(c.v)}</b> ${c.who} <span class="tag">${c.window === "after" ? WIN.since : WIN.beforeName}</span><br><span class="muted">${c.desc || "–"} · ${c.dept} · ${c.date}, ${megaDays(c)}${g}</span><br>${chips}${seats.length === 1 && seats[0][0] === here ? `<br><span class="muted">${megaSeat(here)}</span>` : ""}</li>`;
+}
+function megaPanel(n) {
+  const xs = MEGA.filter(c => c.ridings && c.ridings[n] && megaDeptMatch(c));
+  const all = MEGA.filter(megaDeptMatch);
+  const sum = xs.reduce((a, c) => a + c.v * c.ridings[n], 0);
+  return `<div class="megabox"><h3>Megacontracts billed from ${R[n].name}${xs.length ? `: ${fmt$(sum)}` : ""}</h3>
+    ${xs.length ? `<ul class="grants">${xs.map(c => megaLi(c, n)).join("")}</ul>` : `<div class="small muted">None of the ${all.length} federal contracts of ${megaMin()} or more in the two windows bills from this ${C.level}.</div>`}
+    <details><summary>All ${all.length} megacontracts</summary><ul class="grants">${all.map(c => megaLi(c, n)).join("")}</ul></details></div>`;
+}
+// With the toggle on and nothing selected, the panel lists every megacontract.
+function panelIdle() {
+  const el = document.getElementById("panel");
+  if (!state.megaOn) { el.innerHTML = PANEL_IDLE; return; }
+  const all = MEGA.filter(megaDeptMatch);
+  const tot = w => all.filter(c => c.window === w).reduce((a, c) => a + c.v, 0);
+  el.innerHTML = `<h2 style="margin-bottom:2px">Megacontracts (${megaMin()} and up)</h2>
+    <div class="small muted">${all.length} federal contracts${state.dept ? ` in ${state.dept}` : ""}: <b>${fmt$(tot("after"))}</b> ${WIN.since}, <b>${fmt$(tot("before"))}</b> in ${WIN.beforeName}. Each sits in the ${C.level} the vendor bills from; the bubbles on the map are these. Solid bubble: since the election; dashed ring: the year before. Click a ${C.level} for its result.</div>
+    <div class="megabox" style="border-left-width:1px"><ul class="grants">${all.map(c => megaLi(c, null)).join("")}</ul></div>`;
+}
+function megaWhen(c) { return c.window === "after" ? WIN.since : WIN.beforeName; }
+function megaGrowth(c) {
+  if (!c.orig || Math.abs(c.v - c.orig) < 1) return "";
+  const pct = Math.round(100 * (c.v - c.orig) / c.orig);
+  return ` · originally ${fmt$(c.orig)}, ${pct >= 0 ? "+" : ""}${pct}% through amendments`;
+}
+function megaItem(c, chips) {
+  const where = Object.keys(c.ridings || {}).length
+    ? (chips ? `<br><span class="chips">${Object.entries(c.ridings).map(([n, sh]) => R[n] ? `<button type="button" class="chip" onclick="select('${n}'); zoomToRiding('${n}')" title="${sh < 1 ? Math.round(sh * 100) + "% of the vendor's postal area" : "vendor's postal area"}">${R[n].name}${sh < 1 ? " " + Math.round(sh * 100) + "%" : ""}</button>` : "").join("")}</span>` : "")
+    : `<br><span class="muted">not placed in a riding: ${c.why}</span>`;
+  const seats = Object.keys(c.ridings || {}).filter(n => R[n]);
+  return `<li><b>${fmt$(c.v)}</b> ${c.who} <span class="tag">${megaWhen(c)}</span><br><span class="muted">${c.desc || "–"} · ${c.dept} · awarded ${c.date}, ${megaDays(c)}${megaGrowth(c)}${c.reported ? ` · last reported ${c.reported}` : ""} · ref ${c.ref}</span>${chips && seats.length ? `<br><span class="small">${seats.map(megaSeat).join("<br>")}</span>` : ""}${where}</li>`;
+}
+function megaInRiding(n) {
+  const xs = MEGA.filter(c => c.ridings && c.ridings[n]);
+  if (!xs.length) return "";
+  return `<h2 style="margin-top:14px">Megacontracts billed from here</h2>
+    <div class="small muted">Contracts of ${megaMin()} or more whose vendor bills from this ${C.level}. They are left out of the map colours and adjusted totals because the work rarely happens at the billing address.</div>
+    <ul class="grants">${xs.map(c => megaItem(c, false).replace(/<\/li>$/, (c.ridings[n] < 1 ? ` <span class="muted">(${Math.round(c.ridings[n] * 100)}% of its postal area is in this ${C.level})</span>` : "") + "</li>")).join("")}</ul>`;
+}
+function renderMega() {
+  const card = document.getElementById("megaCard");
+  if (!MEGA.length) { card.hidden = true; return; }
+  card.hidden = false;
+  const w = state.megaWin || "all";
+  const pool = MEGA.filter(c => (w === "all" || c.window === w) && megaDeptMatch(c));
+  document.getElementById("megaSplit").innerHTML = megaSplit();
+  megaChart();
+  const sum = xs => xs.reduce((a, c) => a + c.v, 0);
+  const aft = MEGA.filter(c => c.window === "after"), bef = MEGA.filter(c => c.window === "before");
+  document.getElementById("megaTitle").textContent = `Megacontracts (${megaMin()} and up)`;
+  document.getElementById("megaNote").innerHTML = `${MEGA.length} federal contracts of ${megaMin()} or more fall in the two windows: <b>${fmt$(sum(aft))}</b> in ${aft.length} ${WIN.since} (${WIN.start} to ${WIN.end}) and <b>${fmt$(sum(bef))}</b> in ${bef.length} in ${WIN.beforeName}. They sit in the ${C.level} of the vendor's billing address, which is rarely where the ships are built or the software runs, so they are kept off the map colours and adjusted totals and listed here instead. The date is the original award; a contract amended later keeps that date and shows its original value.${state.dept ? ` Filtered to ${state.dept}.` : ""}`;
+  document.getElementById("megas").innerHTML = pool.slice(0, 10).map(c => megaItem(c, true)).join("") || "<li class='muted'>None in this selection.</li>";
+  const more = document.getElementById("megaMore");
+  more.hidden = pool.length <= 10;
+  document.getElementById("megaMoreLabel").textContent = `Show the next ${pool.length - 10}`;
+  document.getElementById("megasMore").innerHTML = pool.slice(10).map(c => megaItem(c, true)).join("");
+}
+if (MEGA.length) {
+  document.getElementById("megaWrap").hidden = false;
+  document.getElementById("megaOn").onchange = e => {
+    state.megaOn = e.target.checked;
+    render();
+  };
+}
+document.querySelectorAll("#megaWin button").forEach(b => b.onclick = () => { document.querySelectorAll("#megaWin button").forEach(x => x.setAttribute("aria-pressed", x === b)); state.megaWin = b.dataset.w; renderMega(); });
+
+function renderRecipients() {
+  const card = document.getElementById("recipCard");
+  if (!RECIPS.length) { card.hidden = true; return; }
+  card.hidden = false;
+  const q = (state.recipQ || "").toLowerCase().trim();
+  if (CT && state.money === "contracts") {
+    const vs = C.contracts.top_vendors.filter(v => !q || v[0].toLowerCase().includes(q));
+    document.getElementById("recipTitle").textContent = "Top 50 vendors since the election (contracts)";
+    document.getElementById("recipNote").innerHTML = `Federal contract vendors by dollars awarded in the "after" window, all departments, megacontracts included; vendor names are as the departments typed them, merged where the legal suffix differs. Switch back to Grants for recipient search by riding.`;
+    document.getElementById("recips").innerHTML = vs.slice(0, 10).map(v => `<li><b>${fmt$(v[1])}</b> ${v[0]}</li>`).join("") || "<li class='muted'>No vendor matches.</li>";
+    const moreV = document.getElementById("recipMore");
+    moreV.hidden = vs.length <= 10;
+    document.getElementById("recipMoreLabel").textContent = `Show the next ${vs.length - 10}`;
+    document.getElementById("recipsMore").innerHTML = vs.slice(10).map(v => `<li><b>${fmt$(v[1])}</b> ${v[0]}</li>`).join("");
+    return;
+  }
+  const pool = RECIPS.filter(r => (state.natl || !r[3]) && (!q || r[0].toLowerCase().includes(q)));
+  const shown = pool.slice(0, 50);
+  document.getElementById("recipTitle").textContent = q ? `Recipients matching "${state.recipQ.trim()}"` : "Top recipients since the election";
+  document.getElementById("recipNote").innerHTML = `${q ? `${pool.length.toLocaleString()} match${pool.length === 1 ? "" : "es"} among` : "Out of"} ${RECIPS.length.toLocaleString()} recipients with awards in the "after" window (${M.election} to ${M.cutoff}), all departments, ${state.natl ? "flagged bodies included" : "flagged bodies (national HQs, other governments, province-wide bodies, suppliers) left out; tick the box above the map to include them"}. Click a ${C.level} to open it on the map.`;
+  const item = r => `<li><b>${fmt$(r[1])}</b> ${r[0]}${r[3] ? ` <span class="tag">${FLAG[r[3]] || r[3]}</span>` : ""} <span class="muted">· ${r[2]} award${r[2] === 1 ? "" : "s"}</span><br>
+    <span class="chips">${Object.entries(r[4]).map(([n, v]) => R[n] ? `<button type="button" class="chip" onclick="select('${n}'); zoomToRiding('${n}')" title="${fmt$(v)} here">${R[n].name}</button>` : "").join("")}</span></li>`;
+  // The first ten show; the next forty sit behind a +/− toggle.
+  document.getElementById("recips").innerHTML = shown.slice(0, 10).map(item).join("") || "<li class='muted'>No recipient matches.</li>";
+  const more = document.getElementById("recipMore");
+  more.hidden = shown.length <= 10;
+  document.getElementById("recipMoreLabel").textContent = `Show the next ${shown.length - 10}`;
+  document.getElementById("recipsMore").innerHTML = shown.slice(10).map(item).join("");
+}
+document.getElementById("recipQ").oninput = e => { state.recipQ = e.target.value; renderRecipients(); };
+document.querySelectorAll("#trendMode button").forEach(b => b.onclick = () => { document.querySelectorAll("#trendMode button").forEach(x => x.setAttribute("aria-pressed", x === b)); state.trend = b.dataset.t; renderTrend(); });
+
+// ---- what never reached the map: placed and counted, placed but flagged, no location, and the other exclusions ----
+function renderUnplaced() {
+  const card = document.getElementById("unplacedCard");
+  const ex = M.excluded_after || {};
+  if (!Object.keys(ex).length) { card.hidden = true; return; }
+  card.hidden = false;
+  const counted = d3.sum(Object.values(R), r => r.after_adj), flagged = d3.sum(Object.values(R), r => r.after_total - r.after_adj);
+  const order = ["no location found", "unmatched", "flagged"];
+  const label = k => ({"no location found": "no location found", "unmatched": "no location found (name matched nothing)", "flagged": "placed but flagged",
+    "province-wide bodies": "province-wide bodies, no head office matched", "suppliers": "suppliers, not placed", "individuals": "individuals", "individual programs": "programs that pay individuals",
+    "accounts under threshold": "accounts under the reporting threshold", "out-of-province": "bodies outside the province", "other governments": "other governments, not placed",
+    "pensions and tax credits": "pensions and tax credits", "refunds and trust funds": "refunds and trust funds", "withheld": "names withheld", "intra-government": "the government paying itself",
+    "program aggregates": "program totals with no named payee", "unplaced province-wide": "province-wide bodies, not placed"}[k] || k);
+  const rows = [["Placed and counted", counted, "var(--after)"], ["Placed but flagged (shown when \"include\" is ticked)", flagged, "var(--before)"]];
+  const palette = ["#c62828", "#e57373", "#8d6e63", "#90a4ae", "#b0bec5", "#cfd8dc", "#a1887f", "#bcaaa4", "#eeeeee"];
+  let pi = 0;
+  for (const k of Object.keys(ex).sort((a, b) => (order.indexOf(b) - order.indexOf(a)) || ex[b] - ex[a])) {
+    if (k === "flagged") continue;  // already counted from the riding records
+    rows.push([label(k), ex[k], k === "no location found" || k === "unmatched" ? "#c62828" : palette[++pi % palette.length]]);
+  }
+  const total = d3.sum(rows, r => r[1]) || 1;
+  const noloc = (ex["no location found"] || 0) + (ex["unmatched"] || 0);
+  let xo = 0;
+  document.getElementById("unplacedBar").innerHTML = `<svg viewBox="0 0 800 34" role="img" aria-label="Share of dollars placed and not placed">${rows.map(r => { const w = 800 * r[1] / total, x = xo; xo += w; return `<rect x="${x.toFixed(1)}" y="4" width="${Math.max(0, w - 1).toFixed(1)}" height="26" fill="${r[2]}"><title>${r[0]}: ${fmt$(r[1])} (${(100 * r[1] / total).toFixed(1)}%)</title></rect>`; }).join("")}</svg>`;
+  document.getElementById("unplacedTable").innerHTML = rows.map(r => `<tr><td><span class="sw" style="background:${r[2]}"></span>${r[0]}</td><td class="n">${fmt$(r[1])}</td><td class="n muted">${(100 * r[1] / total).toFixed(1)}%</td></tr>`).join("")
+    + `<tr><td><b>All payments in the window</b></td><td class="n"><b>${fmt$(total)}</b></td><td></td></tr>`;
+  const list = M.top_unmapped || M.top_unmatched || [];
+  document.getElementById("unplacedListTitle").textContent = list.length ? "Largest payments with no location" : "";
+  document.getElementById("unplacedList").innerHTML = list.slice(0, 15).map(u => `<li><b>${fmt$(u[1])}</b> ${u[0]}${u[2] ? ` <span class="muted">· ${u[2]}</span>` : ""}${u[3] ? ` <span class="muted">· ${u[3]}</span>` : ""}</li>`).join("") || "<li class='muted'>Nothing unplaced.</li>";
+  document.getElementById("unplacedNote").innerHTML = `Of every dollar paid in the "after" window (${M.election} to ${M.cutoff}), this is how much reached a ${C.level} on the map and how much did not. <b>${fmt$(noloc)}</b> (${(100 * noloc / total).toFixed(1)}%) could not be placed at all because no location was available: no postal code or address in the record and no name match to a known address. The other bars are money left out on purpose and explained in the notes below.`;
+}
+
+// ---- trend over time: per-period adjusted dollars, annualized per person ----
+const SER = M.series || null;  // {kind, labels, complete, election_index}
+const PERIOD_YEARS = SER && SER.kind === "quarter" ? 0.25 : 1;
+const perPeriodRaw = (r, i) => {
+  const g = r.series ? r.series[i] : 0, c = CT && state.money !== "grants" && CT.ridings[r.num] && CT.ridings[r.num].series ? CT.ridings[r.num].series[i] || 0 : 0;
+  return state.money === "contracts" ? c : state.money === "both" ? g + c : g;
+};
+const perPeriodPc = (r, i) => perPeriodRaw(r, i) / r.population / PERIOD_YEARS;
+// Budget Day and other dated markers (C.markers: [{date, label}]) as a fractional position on the series:
+// the period's index plus how far into the period the date falls, centred like the points (-0.5 to +0.5).
+function markerPos(date) {
+  if (!SER || SER.kind !== "quarter") return null;
+  const [y, m, d] = date.split("-").map(Number), q = Math.floor((m - 1) / 3);
+  const i = SER.labels.indexOf(`${y}Q${q + 1}`);
+  if (i < 0) return null;
+  const start = Date.UTC(y, q * 3, 1), end = Date.UTC(y + (q === 3 ? 1 : 0), (q * 3 + 3) % 12, 1);
+  return i + (Date.UTC(y, m - 1, d) - start) / (end - start) - 0.5;
+}
+const MARKERS = (C.markers || []).map(mk => ({...mk, pos: markerPos(mk.date)})).filter(mk => mk.pos != null);
+function sparkline(r) {
+  if (!SER || !r.series) return "";
+  const n = SER.labels.length, W = 300, H = 46, bw = W / n;
+  const vals = SER.labels.map((_, i) => perPeriodPc(r, i)), max = d3.max(vals) || 1;
+  const y = v => 36 - 32 * v / max;
+  const bars = vals.map((v, i) => `<rect x="${(i * bw + 1).toFixed(1)}" y="${y(v).toFixed(1)}" width="${Math.max(1, bw - 2).toFixed(1)}" height="${(36 - y(v)).toFixed(1)}" class="${i >= SER.complete ? "partial" : ""}"><title>${SER.labels[i]}: ${fmtPc(v)} per person per year${i >= SER.complete ? " (still being reported)" : ""}</title></rect>`).join("");
+  const el = SER.election_index >= 0 ? `<line class="el" x1="${((SER.election_index + 1) * bw).toFixed(1)}" x2="${((SER.election_index + 1) * bw).toFixed(1)}" y1="2" y2="38"/>` : "";
+  const mks = MARKERS.map(mk => { const xm = ((mk.pos + 0.5) * bw).toFixed(1); return `<line x1="${xm}" x2="${xm}" y1="2" y2="38" stroke="var(--focus)" stroke-width="1.2"><title>${mk.label}, ${mk.date}</title></line>`; }).join("");
+  return `<svg class="spark" viewBox="0 0 ${W} ${H}" role="img" aria-label="Spending by ${SER.kind} in this ${C.level}">${bars}${el}${mks}
+    <text x="0" y="45">${SER.labels[0]}</text><text x="${W}" y="45" text-anchor="end">${SER.labels[n - 1]}</text>
+    <text x="${W / 2}" y="45" text-anchor="middle">peak ${fmtPc(max)}/person/yr</text></svg>`;
+}
+function renderTrend() {
+  const card = document.getElementById("trendCard");
+  if (!SER || !Object.values(R).some(r => r.series)) { card.hidden = true; return; }
+  card.hidden = false;
+  const parties = C.legendParties.filter(p => Object.values(R).some(r => (r.rep_party || r.party_won) === p));
+  const n = SER.labels.length;
+  const total = state.trend === "total";
+  // Per person: the median riding held by the party, dollars per person per year. Total: every dollar placed in the party's ridings in the period.
+  const agg = (rs, i) => total ? d3.sum(rs, r => perPeriodRaw(r, i)) : (d3.median(rs, r => perPeriodPc(r, i)) || 0);
+  const med = p => SER.labels.map((_, i) => agg(Object.values(R).filter(r => (r.rep_party || r.party_won) === p && r.series), i));
+  const lines = parties.map(p => ({p, v: med(p)}));
+  const all = SER.labels.map((_, i) => total ? d3.sum(Object.values(R).filter(r => r.series), r => perPeriodRaw(r, i)) : (d3.median(Object.values(R).filter(r => r.series), r => perPeriodPc(r, i)) || 0));
+  const fmtY = total ? fmt$ : fmtPc;
+  const W = 860, H = 240, m = {l: total ? 64 : 54, r: 16, t: 14, b: 30};
+  const x = d3.scalePoint().domain(d3.range(n)).range([m.l, W - m.r]);
+  const ymax = d3.max(lines.flatMap(l => l.v).concat(all)) || 1;
+  const y = d3.scaleLinear().domain([0, ymax]).nice().range([H - m.b, m.t]);
+  const line = d3.line().x((v, i) => x(i)).y(v => y(v)).curve(d3.curveMonotoneX);
+  const every = Math.max(1, Math.ceil(n / 10));
+  const lc = p => `var(${PVAR[p]})`;  // the party's map colour
+  const partial = SER.complete < n ? `<rect x="${(x(SER.complete) + x(SER.complete - 1)) / 2}" y="${m.t}" width="${W - m.r - (x(SER.complete) + x(SER.complete - 1)) / 2}" height="${H - m.b - m.t}" fill="var(--before)" opacity="0.25"/>` : "";
+  const el = SER.election_index >= 0 && SER.election_index < n - 1 ? `<line x1="${(x(SER.election_index) + x(SER.election_index + 1)) / 2}" x2="${(x(SER.election_index) + x(SER.election_index + 1)) / 2}" y1="${m.t}" y2="${H - m.b}" stroke="var(--sel)" stroke-dasharray="4 3"/><text x="${(x(SER.election_index) + x(SER.election_index + 1)) / 2 + 4}" y="${m.t + 10}" font-size="11" fill="var(--ink-2)">election</text>` : "";
+  document.getElementById("trendChart").innerHTML = `<svg viewBox="0 0 ${W} ${H}" role="img" aria-label="Median spending per person by ${SER.kind} and party" style="width:100%;height:auto;display:block">
+    ${partial}
+    ${y.ticks(5).map(t => `<line x1="${m.l}" x2="${W - m.r}" y1="${y(t)}" y2="${y(t)}" stroke="var(--grid)"/><text x="${m.l - 6}" y="${y(t) + 4}" text-anchor="end" font-size="11" fill="var(--ink-2)">${fmtY(t)}</text>`).join("")}
+    ${SER.labels.map((lb, i) => i % every === 0 && i <= n - 1 - every / 2 || i === n - 1 ? `<text x="${x(i)}" y="${H - m.b + 16}" text-anchor="middle" font-size="11" fill="var(--ink-2)">${lb}</text>` : "").join("")}
+    <path d="${line(all)}" fill="none" stroke="var(--ink)" stroke-width="1.2" stroke-dasharray="2 3"/>
+    ${lines.map(l => `<path d="${line(l.v)}" fill="none" stroke="${lc(l.p)}" stroke-width="2.2"><title>${PARTY[l.p]}</title></path>`).join("")}
+    ${lines.map(l => `<circle cx="${x(n - 1)}" cy="${y(l.v[n - 1])}" r="3" fill="${lc(l.p)}"/>`).join("")}
+    ${el}
+    ${MARKERS.map((mk, k) => { const step = n > 1 ? x(1) - x(0) : 0, xm = x(0) + mk.pos * step; const end = xm + 7 * (mk.short || mk.label).length > W - m.r; return `<line x1="${xm}" x2="${xm}" y1="${m.t}" y2="${H - m.b}" stroke="var(--focus)" stroke-width="1.4"/><text x="${end ? xm - 4 : xm + 4}" text-anchor="${end ? "end" : "start"}" y="${m.t + 22 + 12 * (k % 3)}" font-size="11" fill="var(--focus)">${mk.short || mk.label}</text>`; }).join("")}
+  </svg>
+  <div class="swl small" style="margin-top:6px">${lines.map(l => `<span><span class="sw" style="background:${lc(l.p)}"></span>${PARTY[l.p]} ${C.levelPlural}</span>`).join("")}<span><svg width="22" height="8" aria-hidden="true" style="vertical-align:middle"><line x1="1" y1="4" x2="21" y2="4" stroke="currentColor" stroke-width="1.2" stroke-dasharray="2 3"/></svg> all ${C.levelPlural}${total ? " (sum)" : " (median)"}</span>${MARKERS.length ? `<span><svg width="10" height="12" aria-hidden="true" style="vertical-align:middle"><line x1="5" y1="0" x2="5" y2="12" stroke="var(--focus)" stroke-width="1.6"/></svg> ${MARKERS.map(mk => `${mk.label} (${mk.date})`).join(" · ")}</span>` : ""}</div>`;
+  document.getElementById("trendNote").innerHTML = (total ? `Every dollar placed in the ${C.levelPlural} each party holds today, per ${SER.kind} (adjusted totals: flagged bodies left out, no department filter); a party with more seats naturally has a taller line, so switch to per person to compare fairly.` : `Median ${C.level} held by each party today, dollars per person per year in each ${SER.kind} (adjusted totals: flagged bodies left out, no department filter), so a spike in one ${SER.kind} stands out against the before/after averages.`) + `  ${SER.complete < n ? `The shaded ${SER.kind}${n - SER.complete > 1 ? "s are" : " is"} still being reported, which is the lag the main map waits out.` : ""} ${SER.kind === "quarter" ? "Big one-time agreements land in the quarter they are signed, so a tall spike is usually one award." : "Statements carry no dates, so the series is by fiscal year."}`;
+}
+
+// Federal contracts in the riding panel (vendor's postal area, split across the ridings it covers).
+function contractsList(n) {
+  const c = CT.ridings[n];
+  return `<h2 style="margin-top:14px">Largest contracts since the election</h2>
+    <div class="small muted">${fmt$(c.after_total || 0)} in ${Math.round(c.after_n || 0)} contracts (${fmt$(c.after_adj || 0)} without the ${megaMin()}+ megacontracts); top departments: ${(c.top_depts || []).map(([d, v]) => `${d} ${fmt$(v)}`).join(", ") || "–"}.</div>
+    <ul class="grants">${(c.top_contracts || []).map(t => `<li><b>${fmt$(t.v)}</b> ${t.who}${t.flag ? ` <span class="tag">${t.flag === "large" ? "megacontract, left out of adjusted" : t.flag}</span>` : ""}<br><span class="muted">${t.desc || ""}${t.dept ? " · " + t.dept : ""} · ${t.date} · ${t.how}</span></li>`).join("") || "<li class='muted'>None recorded</li>"}</ul>`;
+}
+if (CT) {
+  document.getElementById("money").hidden = false;
+  document.querySelectorAll("#money button").forEach(b => b.onclick = () => { document.querySelectorAll("#money button").forEach(x => x.setAttribute("aria-pressed", x === b)); state.money = b.dataset.m; syncShow(); render(); if (state.sel) select(state.sel, true); });
+}
+if (C.formula && Object.values(R).some(r => r.after_formula != null)) {
+  document.getElementById("discWrap").hidden = false;
+  document.getElementById("disc").onchange = e => { state.disc = e.target.checked; render(); if (state.sel) select(state.sel, true); };
+}
+
+// ---- table ----
+const COLS = [
+  ["name", C.levelTitle, r => r.name], ["prov", C.regionTitle, r => r.region],
+  ["mp", `${C.rep} (current)`, r => `${r.rep} · ${r.rep_party || "–"}`], ["win", C.electionYear, r => r.party_won],
+  ["margin", "Margin (votes)", r => r.margin_votes, true], ["mpts", "Margin (pts)", r => r.margin_pts, true],
+  ["after", "$ since election", (r, v) => v.after, true], ["pc", "$/person/yr", (r, v) => v.pc, true],
+  ["pcb", "Before", (r, v) => v.pcb, true], ["chg", "Change", (r, v) => v.chg, true],
+  ["latest", "Latest award", r => r.latest_date || ""],
+];
+function renderTable() {
+  const thead = document.querySelector("#tbl thead"), tbody = document.querySelector("#tbl tbody");
+  thead.innerHTML = "<tr>" + COLS.map(([k, label, , num]) => `<th data-k="${k}" class="${num ? "n" : ""}">${label}${state.sort === k ? (state.dir < 0 ? " ▼" : " ▲") : ""}</th>`).join("") + "</tr>";
+  thead.querySelectorAll("th").forEach(th => th.onclick = () => { const k = th.dataset.k; state.dir = state.sort === k ? -state.dir : -1; state.sort = k; renderTable(); });
+  const col = COLS.find(c => c[0] === state.sort);
+  const q = state.q.toLowerCase();
+  const ns = Object.keys(R).filter(n => (!state.closeOnly || R[n].close) && (!q || (R[n].name + " " + R[n].rep + " " + R[n].region).toLowerCase().includes(q)));
+  ns.sort((a, b) => { const x = col[2](R[a], V[a]), y = col[2](R[b], V[b]); if (x == null) return 1; if (y == null) return -1; return (x < y ? -1 : x > y ? 1 : 0) * state.dir; });
+  tbody.innerHTML = ns.map(n => { const r = R[n], v = V[n]; return `<tr data-n="${n}"><td><span class="sw" style="background:var(${PVAR[r.rep_party]})"></span>${r.name}${r.close ? ' <span class="tag">close</span>' : ""}${r.minister ? ' <span class="tag">cabinet</span>' : ""}</td><td>${r.region.slice(0, 16)}</td>
+      <td>${r.rep} · ${r.rep_party || "–"}</td><td>${r.party_won}</td><td class="n">${r.margin_votes == null ? "acclaimed" : r.margin_votes.toLocaleString()}</td><td class="n">${r.margin_pts}</td>
+      <td class="n">${fmt$(v.after)}</td><td class="n">${fmtPc(v.pc)}</td><td class="n">${fmtPc(v.pcb)}</td><td class="n">${fmtPct(v.chg)}</td><td class="n" title="Date of the newest award recorded in this ${C.level}">${r.latest_date || "–"}</td></tr>`; }).join("");
+  tbody.querySelectorAll("tr").forEach(tr => {
+    tr.classList.toggle("sel", tr.dataset.n === state.sel);
+    // Clicking a row selects the riding and zooms the main map so the riding fills half the view.
+    tr.onclick = () => { select(tr.dataset.n); zoomToRiding(tr.dataset.n); };
+  });
+}
+
+// ---- controls ----
+document.querySelectorAll("#metric button").forEach(b => b.onclick = () => { document.querySelectorAll("#metric button").forEach(x => x.setAttribute("aria-pressed", x === b)); state.metric = b.dataset.m; render(); });
+const deptSel = document.getElementById("dept");
+{
+  // All first, then the five biggest by dollars (grants plus contracts, current period), a divider, then the rest A to Z.
+  const size = d => d3.sum(Object.values(D.dept[d] || {})) + (CT ? d3.sum(Object.values(CT.dept[d] || {})) : 0);
+  const abc = (a, b) => a.localeCompare(b, "en", {sensitivity: "base"});
+  const opts = C.filterOptions.slice();
+  const top = opts.length > 8 ? opts.slice().sort((a, b) => size(b) - size(a)).slice(0, 5) : [];
+  top.forEach(d => deptSel.add(new Option(d, d)));
+  if (top.length) { const o = new Option("──────────", ""); o.disabled = true; deptSel.add(o); }
+  opts.filter(d => !top.includes(d)).sort(abc).forEach(d => deptSel.add(new Option(d, d)));
+  document.getElementById("deptName").textContent = C.filterAll.replace(/^All\s+/i, "").replace(/^./, c => c.toUpperCase());
+}
+deptSel.onchange = () => { state.dept = deptSel.value; document.getElementById("natl").disabled = !!state.dept; render(); };
+document.getElementById("natl").onchange = e => { state.natl = e.target.checked; render(); };
+document.getElementById("closeOnly").onchange = e => { state.closeOnly = e.target.checked; render(); };
+if (BUDGET) {
+  document.getElementById("budgetLabel").hidden = false;
+  document.getElementById("budgetDots").onchange = e => { state.budget = e.target.checked; renderLegend(); renderDots(); };
+  const scopeSel = document.getElementById("budgetScope");
+  scopeSel.hidden = false;
+  scopeSel.add(new Option(`All budgets since the ${C.electionYear} election (${BUDGET.documents.map(d => d.name.replace(/ \(.*\)/, "")).join(", ")})`, "all"));
+  scopeSel.add(new Option(`Latest only: ${LATEST_BUDGET.name.replace(/ \(.*\)/, "")}`, "latest"));
+  scopeSel.onchange = () => { state.budgetScope = scopeSel.value; renderLegend(); renderDots(); if (state.sel) select(state.sel, true); };
+}
+document.getElementById("q").oninput = e => { state.q = e.target.value; renderTable(); };
+function setGrants(mode) { state.grants = mode; if (state.sel) select(state.sel, true); }
+
+// ---- type-ahead search: MPs, ridings, departments, recipients, grants, contracts, dates ----
+const FIND = [];
+const MONTHS = ["January", "February", "March", "April", "May", "June", "July", "August", "September", "October", "November", "December"];
+function fold(x) { return (x == null ? "" : String(x)).normalize("NFD").replace(/[̀-ͯ]/g, "").toLowerCase(); }
+function longDate(d) { const m = /^(\d{4})-(\d{2})-(\d{2})/.exec(d || ""); return m ? `${+m[3]} ${MONTHS[+m[2] - 1]} ${m[1]} ${MONTHS[+m[2] - 1].slice(0, 3)}` : ""; }
+// Group names follow the page: "Riding"/"Department" federally, "District"/"Ministry" and the like on provincial pages.
+const G_RIDING = C.levelTitle || "Riding";
+const G_DEPT = (C.filterAll || "All departments").replace(/^All\s+/i, "").replace(/ies$/, "y").replace(/s$/, "").replace(/^./, c => c.toUpperCase());
+const FIND_ITEM = C.findItem || "Grant";  // "Payment" where the province publishes payments rather than grant awards
+const isDay = d => /^\d{4}-\d{2}-\d{2}/.test(d || "");
+function buildFind() {
+  const seen = new Set();
+  const add = (g, label, sub, n, extra) => {
+    const key = g + "|" + label + "|" + n; if (seen.has(key)) return; seen.add(key);
+    // extra.hay holds extra words (a long-form date); the searchable text is always label + sub + those words, folded.
+    FIND.push(Object.assign({g, label, sub, n}, extra || {}, {hay: fold(label + " " + sub + " " + ((extra && extra.hay) || ""))}));
+  };
+  for (const [n, r] of Object.entries(R)) {
+    add(G_RIDING, r.name, `${r.region} · ${r.rep} (${r.rep_party || "–"})`, n);
+    add(C.rep, r.rep, `${PARTY[r.rep_party] || r.rep_party || ""} · ${r.name}${r.minister ? " · " + r.minister.title : ""}`, n);
+    const grants = [...(r.top_grants || []).map(t => [t, "largest"]), ...(r.latest_grants || []).map(t => [t, "latest"])];
+    for (const [t, mode] of grants) {
+      add(FIND_ITEM, `${t.who} · ${fmt$(t.v)}`, `${t.prog}${t.dept ? " · " + t.dept : ""} · ${t.date} · ${r.name}`, n, {mode, hay: longDate(t.date)});
+      if (isDay(t.date)) add("Date", `${t.date} · ${t.who} · ${fmt$(t.v)}`, `${t.prog} · ${r.name}`, n, {mode, hay: longDate(t.date)});
+    }
+    if (CT && CT.ridings[n]) for (const t of CT.ridings[n].top_contracts || []) {
+      add("Contract", `${t.who} · ${fmt$(t.v)}`, `${t.desc || ""}${t.dept ? " · " + t.dept : ""} · ${t.date} · ${r.name}`, n, {money: true, hay: longDate(t.date)});
+      add("Date", `${t.date} · ${t.who} · ${fmt$(t.v)} (contract)`, `${t.desc || ""} · ${r.name}`, n, {money: true, hay: longDate(t.date)});
+    }
+  }
+  for (const c of MEGA) {
+    const names = Object.keys(c.ridings || {}).filter(n => R[n]).map(n => R[n].name);
+    const first = Object.entries(c.ridings || {}).sort((a, b) => b[1] - a[1]).map(([n]) => n).find(n => R[n]) || null;
+    add("Contract", `${c.who} · ${fmt$(c.v)}`, `megacontract, ${megaWhen(c)} · ${c.desc || ""} · ${c.dept} · ${c.date} · ${names.join(", ") || "not placed: " + c.why}`, first, {mega: true, hay: longDate(c.date) + " megacontract"});
+    add("Date", `${c.date} · ${c.who} · ${fmt$(c.v)} (megacontract)`, `${c.desc || ""} · ${names.join(", ") || "not placed"}`, first, {mega: true, hay: longDate(c.date)});
+  }
+  for (const d of C.filterOptions) add(G_DEPT, d, `filter the map and table to this ${G_DEPT.toLowerCase()}`, null, {dept: d});
+  const unit = C.findItem ? FIND_ITEM.toLowerCase() : "award";
+  for (const [name, total, awards, flag, by] of (D.recipients || [])) {
+    const top = Object.entries(by || {}).sort((a, b) => b[1] - a[1])[0];
+    if (top && R[top[0]]) add("Recipient", `${name} · ${fmt$(total)}`, `${awards} ${unit}${awards > 1 ? "s" : ""} since the election; most in ${R[top[0]].name}${flag && FLAG[flag] ? " · " + FLAG[flag] : ""}`, top[0]);
+  }
+}
+const FIND_ORDER = [C.rep, G_RIDING, G_DEPT, "Recipient", FIND_ITEM, "Contract", "Date"];
+const FIND_PER_GROUP = 6;
+let findActive = -1, findShown = [];
+function findMatches(q) {
+  const toks = fold(q).split(/\s+/).filter(Boolean);
+  if (!toks.length) return [];
+  const hits = FIND.filter(e => toks.every(t => e.hay.includes(t)));
+  const starts = e => toks.some(t => fold(e.label).startsWith(t)) ? 0 : 1;
+  hits.sort((a, b) => starts(a) - starts(b) || a.label.localeCompare(b.label));
+  return hits;
+}
+function hl(text, q) {
+  const toks = fold(q).split(/\s+/).filter(Boolean);
+  if (!toks.length) return text;
+  const f = fold(text); let out = "", i = 0;
+  while (i < text.length) {
+    let hit = null;
+    for (const t of toks) if (f.startsWith(t, i) && (!hit || t.length > hit.length)) hit = t;
+    if (hit) { out += "<mark>" + text.slice(i, i + hit.length) + "</mark>"; i += hit.length; } else { out += text[i]; i++; }
+  }
+  return out;
+}
+function renderFind() {
+  const box = document.getElementById("findList"), q = document.getElementById("find").value;
+  const hits = findMatches(q);
+  findShown = []; findActive = -1;
+  if (!hits.length) { box.hidden = true; box.innerHTML = ""; return; }
+  let html = "";
+  for (const g of FIND_ORDER) {
+    const inG = hits.filter(h => h.g === g);
+    if (!inG.length) continue;
+    html += `<h4>${g}${g === "Date" ? " (awards on a date; try a month name or 2026-03)" : ""}</h4>`;
+    for (const e of inG.slice(0, FIND_PER_GROUP)) { const i = findShown.length; findShown.push(e); html += `<div class="opt" role="option" data-i="${i}">${hl(e.label, q)}<br><span class="muted">${hl(e.sub, q)}</span></div>`; }
+    if (inG.length > FIND_PER_GROUP) html += `<div class="more">+ ${inG.length - FIND_PER_GROUP} more; keep typing to narrow</div>`;
+  }
+  box.innerHTML = html; box.hidden = false;
+  box.querySelectorAll(".opt").forEach(el => { el.onmousedown = ev => { ev.preventDefault(); pickFind(+el.dataset.i); }; });
+}
+function pickFind(i) {
+  const e = findShown[i]; if (!e) return;
+  const box = document.getElementById("findList"); box.hidden = true;
+  const input = document.getElementById("find"); input.value = e.g === "Department" ? e.label : e.label.split(" · ")[0]; input.blur();
+  if (e.dept != null) { deptSel.value = e.dept; deptSel.onchange(); return; }
+  if (e.money && CT && state.money === "grants") { const b = document.querySelector('#money button[data-m="both"]'); if (b) b.onclick(); }
+  if (e.mode) state.grants = e.mode;
+  if (e.mega && !e.n) { document.getElementById("megaCard").scrollIntoView({block: "start", behavior: "smooth"}); return; }
+  select(e.n);
+  zoomToRiding(e.n);
+}
+function setFindActive(i) {
+  const opts = document.querySelectorAll("#findList .opt");
+  if (!opts.length) return;
+  findActive = (i + opts.length) % opts.length;
+  opts.forEach((el, k) => el.setAttribute("aria-selected", k === findActive));
+  opts[findActive].scrollIntoView({block: "nearest"});
+}
+if (C.search) {
+  document.getElementById("findWrap").hidden = false;
+  buildFind();
+  const input = document.getElementById("find");
+  const kinds = [`an ${C.rep}`, C.level, G_DEPT.toLowerCase(), "recipient", CT ? "contract" : null, FIND.some(e => e.g === "Date") ? "date" : null].filter(Boolean);
+  input.placeholder = "Find " + kinds.slice(0, -1).join(", ") + " or " + kinds[kinds.length - 1];
+  input.oninput = renderFind;
+  input.onfocus = () => { if (input.value) renderFind(); };
+  input.onblur = () => setTimeout(() => { document.getElementById("findList").hidden = true; }, 150);
+  input.onkeydown = ev => {
+    if (ev.key === "ArrowDown") { ev.preventDefault(); setFindActive(findActive + 1); }
+    else if (ev.key === "ArrowUp") { ev.preventDefault(); setFindActive(findActive - 1); }
+    else if (ev.key === "Enter") { ev.preventDefault(); pickFind(findActive >= 0 ? findActive : 0); }
+    else if (ev.key === "Escape") { document.getElementById("findList").hidden = true; }
+  };
+}
+// Permalinks: #r=<riding key> opens a riding; the panel's "link" button copies that address.
+function copyLink(n, btn) {
+  const url = location.href.split("#")[0] + "#r=" + encodeURIComponent(n);
+  const done = () => { if (btn) { btn.textContent = "copied"; setTimeout(() => btn.textContent = "link", 1500); } };
+  if (navigator.clipboard) navigator.clipboard.writeText(url).then(done, () => prompt("Link to this riding", url)); else prompt("Link to this riding", url);
+}
+function openFromHash() {
+  const m = /[#&]r=([^&]+)/.exec(location.hash || "");
+  if (m && R[decodeURIComponent(m[1])]) { const n = decodeURIComponent(m[1]); select(n, true); zoomToRiding(n); }
+}
+window.addEventListener("hashchange", openFromHash);
+// CSV of the table as filtered: one row per riding, the live numbers (department filter and "include" box respected).
+document.getElementById("csvBtn").onclick = async () => {
+  const q = state.q.toLowerCase();
+  const ns = Object.keys(R).filter(n => (!state.closeOnly || R[n].close) && (!q || (R[n].name + " " + R[n].rep + " " + R[n].region).toLowerCase().includes(q)));
+  const head = ["key", C.levelTitle, C.regionTitle, "population", C.rep, "party", `winner_${C.electionYear}`, "runner_up", "margin_votes", "margin_pts", "close", "cabinet", "group",
+                "dollars_since_election", "dollars_before", "per_person_per_year", "per_person_before", "change_pct", "awards_since_election", "latest_award"];
+  const esc = v => v == null ? "" : /[",\n]/.test(String(v)) ? '"' + String(v).replace(/"/g, '""') + '"' : String(v);
+  const rows = ns.map(n => { const r = R[n], v = V[n]; return [n, r.name, r.region, r.population, r.rep, r.rep_party, r.party_won, r.runnerup_party, r.margin_votes, r.margin_pts, r.close ? "yes" : "no",
+    r.minister ? r.minister.title : "", r.group, Math.round(v.after), Math.round(v.before), v.pc.toFixed(2), v.pcb.toFixed(2), v.chg == null ? "" : v.chg.toFixed(1), state.dept ? "" : (state.natl ? r.after_n : r.after_adj_n), r.latest_date || ""].map(esc).join(","); });
+  const note = `# ${C.title}; ${state.dept || C.filterAll}; ${state.natl ? "flagged bodies included" : "adjusted totals"}; windows ${WIN.before_start || ""} to ${WIN.before_end || ""} and ${WIN.start} to ${WIN.end}; generated ${M.generated || ""}`;
+  const csv = "\ufeff" + note + "\n" + head.join(",") + "\n" + rows.join("\n");
+  const filename = (C.title || "ridings").toLowerCase().replace(/[^a-z0-9]+/g, "-") + ".csv";
+  // On claude.ai the page must hand the file over through the viewer's downloads capability; on the website a plain download works.
+  const dl = window.claude && claude.use ? await claude.use("downloads") : null;
+  if (dl) {
+    try { await dl.save({filename, data: csv}); } catch (e) { if (e && e.code !== "declined") alert("The download could not be offered here (" + (e.code || "unavailable") + ")."); }
+    return;
+  }
+  const blob = new Blob([csv], {type: "text/csv;charset=utf-8"});
+  const a = document.createElement("a"); a.href = URL.createObjectURL(blob); a.download = filename; document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(a.href), 2000);
+};
+matchMedia("(prefers-color-scheme: dark)").addEventListener("change", () => { applyPartyColors(); render(); });
+const themeBtn = document.getElementById("theme");
+const isDark = () => document.documentElement.dataset.theme === "dark" || (!document.documentElement.dataset.theme && matchMedia("(prefers-color-scheme: dark)").matches);
+function syncThemeBtn() { const d = isDark(); themeBtn.textContent = d ? "Light mode" : "Dark mode"; themeBtn.setAttribute("aria-pressed", d); }
+themeBtn.onclick = () => { const next = isDark() ? "light" : "dark"; document.documentElement.dataset.theme = next; try { localStorage.setItem("theme", next); } catch (e) {} syncThemeBtn(); applyPartyColors(); render(); };
+try { const saved = localStorage.getItem("theme"); if (saved && !document.documentElement.dataset.theme) document.documentElement.dataset.theme = saved; } catch (e) {}
+syncThemeBtn();
+new MutationObserver(() => { syncThemeBtn(); applyPartyColors(); render(); }).observe(document.documentElement, {attributes: true, attributeFilter: ["data-theme"]});
+
+document.getElementById("subtitle").textContent = C.subtitle;
+document.getElementById("notes").innerHTML = `<h2>How to read this</h2><ul>${C.notes.map(n => `<li>${n}</li>`).join("")}</ul>`;
+
+// ---- Timeline (federal): swap each riding's period totals, lists and department matrices, then redraw ----
+const TL = D.timelines || null, CTL = (CT && CT.timelines) || null;
+const RKEYS = ["after_adj", "after_total", "after_formula", "after_n", "after_adj_n", "before_adj", "before_total", "before_formula", "top_grants", "latest_grants", "latest_date"];
+const CKEYS = ["after_adj", "after_total", "after_n", "before_adj", "before_total"];
+const ORIG = Object.fromEntries(Object.entries(R).map(([n, r]) => [n, Object.fromEntries(RKEYS.map(k => [k, r[k]]))]));
+const CORIG = CT ? Object.fromEntries(Object.entries(CT.ridings).map(([n, c]) => [n, Object.fromEntries(CKEYS.map(k => [k, c[k]]))])) : null;
+const DEPT0 = {dept: D.dept, deptBefore: D.deptBefore, ct: CT ? CT.dept : null};
+const WIN0 = Object.assign({}, WIN);
+function applyTimeline(key) {
+  const w = TL && TL[key];
+  if (!w) {
+    WIN = Object.assign({}, WIN0, w ? {start: w.start, end: w.end} : {});
+    for (const [n, r] of Object.entries(R)) Object.assign(r, ORIG[n]);
+    D.dept = DEPT0.dept; D.deptBefore = DEPT0.deptBefore;
+    if (CT) { for (const [n, c] of Object.entries(CT.ridings)) Object.assign(c, CORIG[n]); CT.dept = DEPT0.ct; }
+  } else {
+    WIN = {key, start: w.start, end: w.end, before_start: w.before_start, before_end: w.before_end, since: w.since, years: w.years, early: w.early,
+           beforeName: `the same dates earlier (${w.before_start} to ${w.before_end})`};
+    for (const [n, r] of Object.entries(R)) {
+      const a = w.ridings[n] || [0, 0, 0, 0, 0, 0, 0, 0];
+      Object.assign(r, {after_adj: a[0], after_total: a[1], after_formula: ORIG[n].after_formula == null ? null : a[2], after_n: a[3], after_adj_n: a[4],
+                        before_adj: a[5], before_total: a[6], before_formula: a[7]});
+      r.top_grants = (w.top || {})[n] || []; r.latest_grants = (w.latest || {})[n] || []; r.latest_date = r.latest_grants.length ? r.latest_grants[0].date : null;
+    }
+    D.dept = w.dept; D.deptBefore = w.deptBefore;
+    if (CT) {
+      const cw = CTL && CTL[key];
+      if (cw) { for (const [n, c] of Object.entries(CT.ridings)) { const a = cw.ridings[n] || [0, 0, 0, 0, 0]; Object.assign(c, {after_adj: a[0], after_total: a[1], after_n: a[2], before_adj: a[3], before_total: a[4]}); }
+                CT.dept = cw.dept; }
+      else { for (const [n, c] of Object.entries(CT.ridings)) Object.assign(c, CORIG[n]); CT.dept = DEPT0.ct; }
+    }
+  }
+  YEARS = WIN.years;
+  setMegaWindow();
+  timelineNote();
+  render();
+}
+function timelineNote() {
+  document.getElementById("timelineNote").innerHTML = TL ? `Showing <b>${WIN.start} to ${WIN.end}</b>${WIN.early ? " (early figures: departments report grants a quarter or more late)" : ", the last fully reported quarter"}. Change per cycle compares with the same dates earlier, ${WIN.before_start} to ${WIN.before_end}.` : "";
+}
+timelineNote();
+if (TL) {
+  const sel = document.getElementById("timeline");
+  document.getElementById("timelineWrap").hidden = false;
+  for (const k of ["carney", "budget", "between", "prev"]) if (TL[k]) sel.add(new Option(TL[k].label, k));
+  sel.onchange = () => applyTimeline(sel.value);
+}
+
+// ---- Show: four on/off toggles; they drive the older Grants/Contracts/Both buttons and checkboxes, which stay hidden ----
+for (const el of document.querySelectorAll("[data-keep-hidden]")) el.hidden = true;
+const showBtn = k => document.querySelector(`#show button[data-s="${k}"]`);
+function syncShow() {
+  if (!showBtn("grants")) return;
+  showBtn("grants").setAttribute("aria-pressed", state.money !== "contracts");
+  showBtn("contracts").setAttribute("aria-pressed", state.money !== "grants");
+  showBtn("mega").setAttribute("aria-pressed", state.megaOn);
+  showBtn("budget").setAttribute("aria-pressed", state.budget);
+  const scope = document.getElementById("budgetScope"); if (BUDGET) scope.hidden = !state.budget;
+}
+if (CT || BUDGET) {
+  document.getElementById("showWrap").hidden = false;
+  showBtn("contracts").hidden = !CT; showBtn("mega").hidden = !MEGA_ALL.length; showBtn("budget").hidden = !BUDGET;
+  const setMoney = (g, c) => { if (!g && !c) return; const b = document.querySelector(`#money button[data-m="${g && c ? "both" : g ? "grants" : "contracts"}"]`); if (b) b.onclick(); };
+  showBtn("grants").onclick = () => setMoney(state.money === "contracts", state.money !== "grants");
+  showBtn("contracts").onclick = () => setMoney(state.money !== "contracts", state.money === "grants");
+  showBtn("mega").onclick = () => { const cb = document.getElementById("megaOn"); cb.checked = !cb.checked; cb.onchange({target: cb}); syncShow(); };
+  showBtn("budget").onclick = () => { const cb = document.getElementById("budgetDots"); cb.checked = !cb.checked; cb.onchange({target: cb}); syncShow(); };
+  syncShow();
+}
+document.getElementById("chgBtn").textContent = TL ? "Depth = change per cycle" : "Depth = change vs year before";
+document.getElementById("chgBtn").title = "How much more or less money than in the comparison cycle: the same calendar dates in an earlier year";
+
+render();
+// A #r= riding link opens its panel only now: the panel uses charts and constants defined further up the script.
+openFromHash();
+// ---- Newly published: grants that first appeared in the government's file on the last few refreshes ----
+if (D.fresh && D.fresh.length) {
+  const e = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  const days = [...new Set(D.fresh.map(f => f.seen))];
+  document.getElementById("freshNote").textContent = `Grants that appeared in the federal open-data file on ${days.join(", ")}, newest first. The site checks the file every hour; the date in grey is when each agreement starts, which can be months earlier.`;
+  // The post follows the layout news accounts use: minister, department and MP tagged, then the grant, then the riding.
+  const X = D.x || {mps: {}, depts: {}, ministers: {}};
+  const tag = (handle, name) => handle ? "@" + handle : name;
+  const postText = f => {
+    const r = R[f.riding] || {}, mn = X.ministers[f.dept], mr = mn && R[mn];
+    const who = [mr ? tag(X.mps[mn], mr.rep) : null, tag(X.depts[f.dept], f.dept), r.rep ? tag(X.mps[f.riding], r.rep) : null].filter((v, i, a) => v && a.indexOf(v) === i);
+    const amt = "$" + Math.round(f.v).toLocaleString("en-CA");
+    return `.${who.join(", ")}, ${f.who} ${f.prog} grant, ${f.city}, ${amt}, ${f.prov}, #TrackingOurCash ${r.rep_party || ""} riding ${r.name || ""}${r.rep ? " " + tag(X.mps[f.riding], r.rep) : ""}${recordUrl(f) ? " " + recordUrl(f) : ""}`;
+  };
+  const hl = t => e(t).replace(/(^|[\s.,(])(@[A-Za-z0-9_]{1,15})/g, '$1<b style="color:var(--focus)">$2</b>').replace(/\$[\d,]+/, m => `<b>${m}</b>`);
+  document.getElementById("freshList").innerHTML = D.fresh.map(f => { const r = R[f.riding] || {}; const u = recordUrl(f);
+    return `<li><span class="freshav" aria-hidden="true" style="background:var(${PVAR[r.rep_party || r.party_won]})">$</span><span class="muted">${e(f.seen)} · ${fmt$(f.v)}</span><br>${hl(postText(f))}<br>
+      <a href="#" data-fresh="${e(f.riding)}">${e(r.name || f.riding)}</a>${r.close ? ' <span class="tag">close</span>' : ""}${u ? ` · <a href="${e(u)}" target="_blank" rel="noopener">source record</a>` : ""}
+      <button type="button" class="linkbtn" data-post="${D.fresh.indexOf(f)}">Copy post</button></li>`; }).join("");
+  document.getElementById("freshList").onclick = async ev => {
+    const b = ev.target.closest("[data-post]");
+    if (b) { const t = postText(D.fresh[b.dataset.post]); try { await navigator.clipboard.writeText(t); b.textContent = "Copied"; } catch (err) { prompt("Copy this post:", t); } return; }
+    const a = ev.target.closest("[data-fresh]"); if (!a) return; ev.preventDefault(); select(a.dataset.fresh); document.getElementById("panel").scrollIntoView({behavior: "smooth", block: "center"}); };
+  document.getElementById("freshCard").hidden = false;
+}
+// Open on the default period running to today, so grants appear as soon as they are published.
+if (TL && TL.carney) applyTimeline("carney");
+</script>
