@@ -192,6 +192,12 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
 [data-dir=clay] .scsteps button[aria-pressed=true]{background:var(--ink)}
 [data-dir=paper] .wcard{border:0;border-top:1px solid var(--ink);border-radius:0;padding-inline:0}
 @media (max-width:820px){.scalebox{grid-template-columns:minmax(0,1fr)}.scv{aspect-ratio:4/5}.scsteps{flex-direction:row;overflow-x:auto;padding-bottom:6px}.scsteps button{flex:none;grid-template-columns:auto}.scsteps button span{display:none}.scsteps h4{display:none}}
+.dchart{position:relative;width:100%;aspect-ratio:16/8;min-height:300px;border-radius:var(--rad);background:var(--panel);overflow:hidden}
+.dchart canvas{position:absolute;inset:0;width:100%;height:100%}
+.dleg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin-top:8px}
+.dleg span{display:inline-flex;align-items:center;gap:6px}
+.dleg i{width:14px;height:14px;border-radius:4px;display:inline-block;box-shadow:inset -2px -2px 0 rgba(0,0,0,.18)}
+@media (max-width:820px){.dchart{aspect-ratio:4/5}}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:8px;font:500 14px Inter,sans-serif;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 .copybox{display:none;width:100%;font:13px/1.4 ui-monospace,monospace;min-height:80px;margin-top:6px}
@@ -304,6 +310,13 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
   <section class="sec" data-sec="money"><h3>Money per riding</h3><div class="bars" id="money"></div></section>
   <section class="sec" data-sec="close"><h3>The closest seats</h3><div class="bars" id="close"></div></section>
   <section class="sec" data-sec="mega"><h3>Megacontracts</h3><div class="bars" id="mega"></div></section>
+  <section class="sec wide" data-sec="debt"><h3>Debt, interest and borrowing</h3>
+   <p class="note">The deficit is only part of what Ottawa borrows. Cash also goes out as loans to Crown corporations and into buildings, ships and other assets, which the deficit leaves out. Budget 2026 calls the total its financial requirement.</p>
+   <div class="fchips" id="dchips" role="group" aria-label="Chart"><button class="chip" aria-pressed="true" data-m="cash">Cash needed vs deficit</button><button class="chip" aria-pressed="false" data-m="debt">Total owed</button><button class="chip" aria-pressed="false" data-m="int">Interest on the debt</button></div>
+   <div class="dchart"><canvas id="dcv" role="img" aria-label="Clay column chart of federal borrowing, debt and interest by fiscal year"></canvas></div>
+   <div class="dleg" id="dleg"></div>
+   <p class="sccap" id="dcap"></p>
+   <p class="note" id="dsrc"></p></section>
   <section class="sec wide" data-sec="scale"><h3>How big is the money?</h3>
    <p class="note">Every amount as a stack of $100 bills. Each bill is about 0.11 mm thick, so a stack's height is the amount. Pick an amount; the camera pulls back to fit it.</p>
    <div class="clock" id="clock"></div>
@@ -336,10 +349,11 @@ $('#nav').addEventListener('click',e=>{if(e.target.closest('a')){e.preventDefaul
 
 /* ---------- directions and layout ---------- */
 const root=document.documentElement;
-const DEF={dir:'mag',cp:'right',upper:[],side:['timeline','departments','colour','layers'],lower:['latest','money','close','mega','scale','watch','about']};
+const DEF={dir:'mag',cp:'right',upper:[],side:['timeline','departments','colour','layers'],lower:['latest','money','close','mega','debt','scale','watch','about']};
 let L=Object.assign({},DEF,store.get('toc-layout',{}));
 if(!L.m2){for(const k of ['upper','side','lower'])L[k]=(L[k]||[]).filter(i=>i!=='money');const i=L.lower.indexOf('close');L.lower.splice(i<0?L.lower.length:i,0,'money');L.m2=1;store.set('toc-layout',L)}
 if(!L.m3){for(const k of ['upper','side','lower'])L[k]=(L[k]||[]).filter(i=>i!=='scale'&&i!=='watch');const i=L.lower.indexOf('about');L.lower.splice(i<0?L.lower.length:i,0,'scale','watch');L.m3=1;store.set('toc-layout',L)}
+if(!L.m4){for(const k of ['upper','side','lower'])L[k]=(L[k]||[]).filter(i=>i!=='debt');const i=L.lower.indexOf('scale');L.lower.splice(i<0?L.lower.length:i,0,'debt');L.m4=1;store.set('toc-layout',L)}
 function applyLayout(){
  root.dataset.dir=L.dir;$$('#dirs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===L.dir));
  const m=$('#root');m.classList.remove('ctl-left','ctl-top');if(L.cp!=='right')m.classList.add('ctl-'+L.cp);
@@ -576,10 +590,14 @@ const STEPS=[
  {v:FIG.int31,t:'Interest on the debt, 2030-31',cap:'Budget 2026 projects interest costs rising to $85.5 billion a year by 2030-31, about 14 cents of every dollar of revenue.',src:SRC.b26},
  {v:FIG.spend,t:'Total spending, 2026-27',cap:'Everything the federal government plans to spend this year, interest included. Revenue is $540.3 billion, so the gap is a $62.3 billion deficit.',src:SRC.b26},
  {v:FIG.spend31,t:'Total spending, 2030-31',cap:'Planned total spending in 2030-31, the last year of the Budget 2026 plan. Deficits continue every year to then.',src:SRC.b26},
+ {v:764.7e9,t:'Cash needed, 2026-27 to 2030-31',cap:'What the government plans to borrow over five years: deficits plus loans to Crown corporations and spending on assets. Only $288.7 billion of it shows up as deficits.',src:SRC.b26},
+ {v:2484.1e9,t:'Everything Ottawa owes, 2026-27',cap:'Total federal liabilities: all the bonds, bills, pension promises to federal employees and other amounts owed, before subtracting any assets.',src:SRC.b26},
+ {v:3151.7e9,t:'Everything Ottawa owes, 2030-31',cap:'Projected total liabilities by the end of the Budget 2026 plan.',src:SRC.b26},
  {v:FIG.debt,t:'Federal debt, 2026-27',cap:'The federal debt (accumulated deficit) at the end of this fiscal year. Net debt, which leaves out non-financial assets, is $1.54 trillion.',src:SRC.b26},
  {v:FIG.debt31,t:'Federal debt, 2030-31',cap:'Where Budget 2026 projects the federal debt by 2030-31. Net debt reaches $1.92 trillion.',src:SRC.b26}];
 const WATCH=[
- {n:'Alto high-speed rail',v:90e9,vl:'the top of the government range',amt:'$60 to $90 billion',sub:'government and Alto estimate, construction only',why:'The PBO puts construction at $75 to $113 billion, with each year of delay adding about $1.5 billion and a small chance of $243 billion or more. Operating costs are not included. Toronto to Quebec City, construction from 2029.',st:'Business case due 2027',src:SRC.alto,sl:'PBO estimate (BNN Bloomberg)'},
+ {n:'Alto high-speed rail',v:113e9,vl:'the top of the PBO range',amt:'$75 to $113 billion',sub:'PBO estimate, 850 km line (2024 dollars)',why:'Ottawa and Alto say $60 to $90 billion. The PBO\'s Dec 10 update puts a 1-in-20 chance on $201 billion or more, 1-in-40 on $243 billion and 1-in-200 on $308 billion, with no hard ceiling. Operating costs are not included. Construction from 2029.',st:'Business case due 2027',src:'https://www.pbo-dpb.ca/en/publications/OA-2627-001-X--supplementary-results-canada-eastern-corridor-high-speed-rail--resultats-supplementaires-propos-train-grande-vitesse-corridor-est-canada',sl:'PBO, Dec 10, 2026'},
+ {n:'Supplementary Estimates (B), 2026-27',v:24.4e9,amt:'$24.4 billion',sub:'more spending asked of Parliament this fall',why:'Includes $5.1 billion for National Defence (icebreakers, polar satellites, Ukraine) and $615 million for VIA Rail. Supplementary requests so far this year total $35.5 billion, up 79% from last year.',st:'Before Parliament',src:'https://www.pbo-dpb.ca/en/publications/RP-2627-014-S--supplementary-estimates-b-2026-2027--budget-supplementaire-depenses-b-2026-2027',sl:'PBO, Nov 24, 2026'},
  {n:'Productivity Mega Deduction',v:36.1e9,amt:'$36.1 billion',sub:'over five years, tax not collected',why:'The largest single measure in Budget 2026, more than three times the next one. The PBO notes it is a deferral, so some of it may come back later.',st:'In force',src:SRC.pbo,sl:'PBO assessment'},
  {n:'West Coast oil pipeline and Roberts Bank Terminal 2',v:49.6e9,amt:'Up to $49.6 billion',sub:'combined project cost',why:'The federal share has not been set. The PBO says details may not come until Budget 2027.',st:'Federal share unknown',open:1,src:SRC.pbo,sl:'PBO assessment'},
  {n:'Canada Strong Fund',v:25e9,amt:'$25 billion',sub:'new Crown corporation, over three years',why:'Sits outside the budget\'s cost tables. The PBO says it is unclear how it works with other Crown corporations and the Major Projects Office.',st:'Details pending',open:1,src:SRC.pbo,sl:'PBO assessment'},
@@ -590,7 +608,7 @@ const WATCH=[
 
 /* debt clock */
 const t0=Date.now(),perSec=FIG.int/(365*86400);
-$('#clock').innerHTML=`<div><b>${fmt(FIG.debt)}</b><span>Federal debt, 2026-27</span></div><div><b>${fmt(FIG.int)}</b><span>Interest on the debt this year, ${fmt(Math.round(FIG.int/365/1e6)*1e6)} a day</span></div><div class="tick"><b id="tick">$0</b><span>Interest paid since you opened this page</span></div><div><b>${fmt(FIG.def)}</b><span>Deficit, 2026-27</span></div>`;
+$('#clock').innerHTML=`<div><b>$2.48 trillion</b><span>Everything Ottawa owes, 2026-27 (headline federal debt: ${fmt(FIG.debt)})</span></div><div><b>${fmt(FIG.int)}</b><span>Interest on the debt this year, ${fmt(Math.round(FIG.int/365/1e6)*1e6)} a day</span></div><div class="tick"><b id="tick">$0</b><span>Interest paid since you opened this page</span></div><div><b>${fmt(FIG.def)}</b><span>Deficit, 2026-27</span></div><div><b>$764.7 billion</b><span>Cash Ottawa plans to borrow, 2026-27 to 2030-31</span></div>`;
 setInterval(()=>{$('#tick').textContent='$'+Math.round((Date.now()-t0)/1000*perSec).toLocaleString('en-CA')},250);
 
 /* steps list */
@@ -666,6 +684,50 @@ function showCustom(w){custom={v:w.v};cur=0;steps();tween(w.v);$('#sccap').inner
 new ResizeObserver(size).observe($('#scv'));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
 go(5);
+
+/* debt, interest and borrowing chart */
+const YRS=['2025-26','2026-27','2027-28','2028-29','2029-30','2030-31'];
+const DD={
+ cash:{yrs:YRS.slice(1),unit:'B',stack:[
+   {n:'Deficit',c:['#ff6b5e','#c8322a'],v:[62.3,62.5,57.6,53.4,52.9]},
+   {n:'Loans to Crown corporations',c:['#ffd36b','#c99a1e'],v:[59.1,66.3,66.4,36.3,32.1]},
+   {n:'Buildings, equipment and other assets',c:['#8fc6e8','#3f84b4'],v:[26.1,35.5,37.9,39.6,39.8]},
+   {n:'Other (pensions, timing, foreign exchange)',c:['#cfc6bb','#8d8378'],v:[2.0,4.7,6.1,9.8,14.3]}],
+  tot:[149.5,169.0,168.0,139.1,139.1],
+  cap:'Over the five years from 2026-27 to 2030-31, Ottawa plans to need <b>$764.7 billion</b> in cash, but only <b>$288.7 billion</b> of that shows up as deficits. The rest is mostly loans to Crown corporations such as CMHC, BDC and EDC (<b>$260.2 billion</b>) and spending on assets like ships, aircraft and buildings (<b>$178.9 billion</b>).',
+  more:['https://charleslammam.substack.com/p/what-does-the-federal-deficit-mean','Explainer: what does the federal deficit mean?'],src:'Budget 2026, Annex 1, Table A1.11 (financial source/requirement). "Other" is the remainder: pensions and other accounts, other loans, payables and receivables, and foreign exchange.'},
+ debt:{yrs:YRS,unit:'T',stack:[{n:'Federal debt (the figure Ottawa headlines)',c:['#b9a4e6','#6b52a8'],v:[1306.1,1366.5,1429.0,1486.6,1540.1,1593.0]},
+   {n:'Rest of what Ottawa owes',c:['#f08a9a','#b2394f'],v:[1012.2,1117.6,1242.8,1368.7,1463.8,1558.7]}],
+  tot:[2318.3,2484.1,2671.8,2855.3,3003.9,3151.7],
+  cap:'Everything the federal government owes (its total liabilities) is <b>$2.48 trillion</b> in 2026-27 and <b>$3.15 trillion</b> by 2030-31. The headline "federal debt" of <b>$1.37 trillion</b> is what is left after subtracting the government\'s financial assets (cash, loans to Crown corporations, foreign reserves) and its buildings and equipment. By 2030-31 the budget watchdog puts liabilities at about <b>$74,000 per Canadian</b>.',
+  src:'Budget 2026, Annex 1, Table A1.8 (total liabilities, federal debt). "Rest of what Ottawa owes" is total liabilities minus federal debt. Per person: PBO review of Budget 2026 (Nov 17, 2026). The Canada Pension Plan is not part of these federal figures.'},
+ int:{yrs:YRS,unit:'B',stack:[{n:'Public debt charges (interest)',c:['#ff6b5e','#c8322a'],v:[53.5,60.2,67.3,73.8,78.4,85.5]}],
+  ref:{n:'Canada Health Transfer, 2026-27',v:57.4},
+  cap:'Interest on the debt rises from <b>$53.5 billion</b> to <b>$85.5 billion</b> a year by 2030-31, about 14 cents of every revenue dollar. It already costs more than the <b>$57.4 billion</b> health transfer to the provinces. By 2030-31 that is about <b>$2,000 per Canadian</b> a year.',
+  src:'Budget 2026, Annex 1, Table A1.8 (public debt charges). Health transfer: Department of Finance, major federal transfers. Per person: PBO review of Budget 2026.'}};
+let dm='cash';const dcv=$('#dcv'),dx=dcv.getContext('2d');let DW=0,DH=0;
+function dsize(){const r=dcv.getBoundingClientRect();DW=r.width;DH=r.height;dcv.width=DW*dpr;dcv.height=DH*dpr;ddraw()}
+function dclay(x,y,w,h,c,rad){if(h<1)return;dx.save();dx.shadowColor='rgba(40,25,10,.25)';dx.shadowBlur=8;dx.shadowOffsetX=3;dx.shadowOffsetY=4;const g=dx.createLinearGradient(x,0,x+w,0);g.addColorStop(0,c[0]);g.addColorStop(1,c[1]);dx.fillStyle=g;dx.beginPath();dx.roundRect?dx.roundRect(x,y,w,h,rad):dx.rect(x,y,w,h);dx.fill();dx.restore();dx.save();dx.fillStyle='rgba(255,255,255,.25)';dx.fillRect(x+w*.12,y+3,w*.1,Math.max(0,h-6));dx.restore()}
+function ddraw(){if(!DW)return;const D2=DD[dm],ink=getComputedStyle($('[data-sec=debt] h3')).color,mute=getComputedStyle($('[data-sec=debt] .note')).color;
+ dx.setTransform(dpr,0,0,dpr,0,0);dx.clearRect(0,0,DW,DH);
+ const n=D2.yrs.length,L=44,Rr=12,T=34,B=40,cw=(DW-L-Rr)/n,bw=Math.min(cw*.6,90);
+ const tots=D2.yrs.map((_,i)=>D2.stack.reduce((a,s)=>a+s.v[i],0));const max=Math.max(...tots,...(D2.ghost?D2.ghost.v:[]))*1.12;const sc=(DH-T-B)/max;
+ const fmtv=v=>D2.unit==='T'?'$'+(v/1000).toFixed(2)+'T':'$'+v.toFixed(1)+'B';
+ // grid
+ dx.font='500 11px Inter,sans-serif';dx.fillStyle=mute;dx.strokeStyle='rgba(120,120,120,.18)';dx.textAlign='right';dx.textBaseline='middle';
+ const stepv=D2.unit==='T'?500:(max>150?50:20);for(let v=0;v<=max;v+=stepv){const y=DH-B-v*sc;dx.beginPath();dx.moveTo(L,y);dx.lineTo(DW-Rr,y);dx.stroke();dx.fillText(D2.unit==='T'?'$'+(v/1000).toFixed(1)+'T':'$'+v+'B',L-6,y)}
+
+ D2.yrs.forEach((yr,i)=>{const x=L+cw*i+(cw-bw)/2;let base=DH-B;
+  if(D2.ghost){const gh=D2.ghost.v[i]*sc;dx.save();dx.setLineDash([5,4]);dx.strokeStyle=mute;dx.lineWidth=1.5;dx.beginPath();dx.roundRect?dx.roundRect(x-4,base-gh,bw+8,gh,10):dx.rect(x-4,base-gh,bw+8,gh);dx.stroke();dx.restore()}
+  D2.stack.forEach((s,k)=>{const h=s.v[i]*sc;dclay(x,base-h,bw,h-(k<D2.stack.length-1?2:0),s.c,Math.min(10,bw*.15));base-=h});
+  dx.fillStyle=ink;dx.font=`700 ${cw<70?11:13}px Inter,sans-serif`;dx.textAlign='center';dx.textBaseline='bottom';dx.fillText(fmtv(D2.tot?D2.tot[i]:tots[i]),x+bw/2,base-6);
+  if(dm==='cash'){const dh=D2.stack[0].v[i]*sc;dx.fillStyle='#fff';dx.font='700 11px Inter,sans-serif';dx.textBaseline='middle';if(dh>16)dx.fillText('$'+D2.stack[0].v[i]+'B',x+bw/2,DH-B-dh/2)}
+  dx.fillStyle=mute;dx.font='500 12px Inter,sans-serif';dx.textBaseline='top';dx.fillText(cw<70?yr.slice(2):yr,x+bw/2,DH-B+8)});
+ if(D2.ref){const y=DH-B-D2.ref.v*sc;dx.save();dx.setLineDash([6,5]);dx.strokeStyle=ink;dx.beginPath();dx.moveTo(L,y);dx.lineTo(DW-Rr,y);dx.stroke();dx.restore();dx.font='600 12px Inter,sans-serif';const t=(DW<500?'Health transfer':D2.ref.n)+' · $'+D2.ref.v+'B',tw=dx.measureText(t).width;dx.fillStyle=getComputedStyle($('.dchart')).backgroundColor;dx.fillRect(DW-Rr-tw-12,y+3,tw+10,18);dx.fillStyle=ink;dx.textAlign="left";dx.textBaseline="top";dx.fillText(t,DW-Rr-tw-7,y+6)}
+ $('#dleg').innerHTML=D2.stack.map(s=>`<span><i style="background:linear-gradient(90deg,${s.c[0]},${s.c[1]})"></i>${esc(s.n)}</span>`).join('')+(D2.ghost?`<span><i style="border:1.5px dashed currentColor;box-shadow:none"></i>${esc(D2.ghost.n)}</span>`:'');
+ $('#dcap').innerHTML=D2.cap;$('#dsrc').innerHTML='Source: '+esc(D2.src)+` <a href="${SRC.b26}" target="_blank" rel="noopener">Budget 2026 Annex 1</a>`+(D2.more?` · <a href="${D2.more[0]}" target="_blank" rel="noopener">${esc(D2.more[1])}</a>`:'')}
+$('#dchips').onclick=e=>{const b=e.target.closest('button');if(!b)return;dm=b.dataset.m;[...$('#dchips').children].forEach(x=>x.setAttribute('aria-pressed',x===b));ddraw()};
+new ResizeObserver(dsize).observe($('.dchart'));
 
 /* watch list */
 $('#watch').innerHTML=WATCH.map((w,i)=>`<article class="wcard"><h4>${esc(w.n)}</h4><div class="amt">${esc(w.amt)} <small>${esc(w.sub)}</small></div><p class="why">${esc(w.why)}</p><div class="meta"><span class="st${w.open?' open':''}">${esc(w.st)}</span><a href="${w.src}" target="_blank" rel="noopener">${esc(w.sl)}</a>${w.v?`<button data-w="${i}">See the stack</button>`:''}</div></article>`).join('');
