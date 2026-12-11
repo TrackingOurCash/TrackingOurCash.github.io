@@ -217,6 +217,7 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
    <section class="sec" data-sec="departments"><h3>Departments</h3><select class="dep" id="dep" aria-label="Department"></select><p class="note" id="depnote">All departments.</p></section>
    <section class="sec" data-sec="colour"><h3>Map colour</h3>
     <label class="opt"><input type="radio" name="mc" value="pc" checked> Depth = $ per person</label>
+    <label class="opt"><input type="radio" name="mc" value="tot"> Depth = total $ per riding</label>
     <label class="opt"><input type="radio" name="mc" value="chg"> Depth = change per cycle</label></section>
    <section class="sec" data-sec="layers"><h3>Show on the map</h3>
     <label class="tog">Grants <input type="checkbox" id="lg" checked></label>
@@ -227,6 +228,7 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
   </div>
  </div>
  <div class="lower" id="lower">
+  <section class="sec" data-sec="money"><h3>Money per riding</h3><div class="bars" id="money"></div></section>
   <section class="sec" data-sec="top"><h3>Most money per person</h3><div class="bars" id="top"></div></section>
   <section class="sec" data-sec="close"><h3>The closest seats</h3><div class="bars" id="close"></div></section>
   <section class="sec" data-sec="mega"><h3>Megacontracts</h3><div class="bars" id="mega"></div></section>
@@ -254,7 +256,7 @@ $('#nav').addEventListener('click',e=>{if(e.target.closest('a')){e.preventDefaul
 
 /* ---------- directions and layout ---------- */
 const root=document.documentElement;
-const DEF={dir:'mag',cp:'right',side:['timeline','departments','colour','layers'],lower:['top','close','mega','about']};
+const DEF={dir:'mag',cp:'right',side:['timeline','departments','colour','layers'],lower:['money','top','close','mega','about']};
 let L=Object.assign({},DEF,store.get('toc-layout',{}));
 function applyLayout(){
  root.dataset.dir=L.dir;$$('#dirs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===L.dir));
@@ -263,7 +265,7 @@ function applyLayout(){
  const all={};$$('.sec[data-sec]').forEach(s=>all[s.dataset.sec]=s);
  const seen=new Set();
  for(const [box,ids] of [['#side',L.side],['#lower',L.lower]])for(const id of ids)if(all[id]&&!seen.has(id)){$(box).appendChild(all[id]);seen.add(id)}
- for(const id in all)if(!seen.has(id))(DEF.side.includes(id)?$('#side'):$('#lower')).appendChild(all[id]);
+ for(const id in all)if(!seen.has(id)){if(id==='money'&&seen.has('layers')){all.layers.before(all.money);continue}(DEF.side.includes(id)?$('#side'):$('#lower')).appendChild(all[id])}
  requestAnimationFrame(()=>{theme();resize()});
 }
 function saveLayout(){L.side=$$('#side>.sec').map(s=>s.dataset.sec);L.lower=$$('#lower>.sec').map(s=>s.dataset.sec);store.set('toc-layout',L)}
@@ -280,7 +282,7 @@ $('#dirs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b
 $$('[data-cp]').forEach(b=>b.onclick=()=>{L.cp=b.dataset.cp;store.set('toc-layout',L);applyLayout()});
 $('#arr').onclick=()=>{const on=document.body.classList.toggle('arranging');$('#arr').setAttribute('aria-pressed',on);$('#arr').textContent=on?'Done arranging':'Arrange sections'};
 $('#reset').onclick=()=>{L=JSON.parse(JSON.stringify(DEF));store.set('toc-layout',L);applyLayout();toast('Layout reset')};
-const NAMES={timeline:'Timeline',departments:'Departments',colour:'Map colour',layers:'Show on the map',top:'Most money per person',close:'Closest seats',mega:'Megacontracts',about:'How to read this map'};
+const NAMES={timeline:'Timeline',departments:'Departments',colour:'Map colour',layers:'Show on the map',money:'Money per riding',top:'Most money per person',close:'Closest seats',mega:'Megacontracts',about:'How to read this map'};
 $('#copy').onclick=async()=>{saveLayout();const t=`Direction: ${{mag:'A Magazine',paper:'B Broadsheet',clay:'C Clay studio'}[L.dir]}\nControls: ${L.cp==='top'?'above map':L.cp}\nControl column: ${L.side.map(i=>NAMES[i]).join(', ')||'(empty)'}\nBelow the map: ${L.lower.map(i=>NAMES[i]).join(', ')||'(empty)'}`;
  const c=$('#copybox');c.value=t;c.classList.add('on');try{await navigator.clipboard.writeText(t);toast('Layout copied. Paste it in the chat.')}catch(e){c.select();toast('Copy the text in the box and paste it in the chat.')}};
 
@@ -303,7 +305,7 @@ function hatch(a,b){const k=a+b;if(hatchCache[k])return hatchCache[k];const c=do
 function metric(r){
  if(opts.mc==='chg'){return r.cb>0?(r.c-r.cb)/r.cb:null}
  let v=0;if(opts.dep){v=(D.depts[opts.dep]||{})[r.id]||0}else{if(opts.g)v+=r.g;if(opts.c)v+=r.c}
- return v/Math.max(r.pop,1)}
+ return opts.mc==='tot'?v:v/Math.max(r.pop,1)}
 function recolor(){
  const vals=R.map(r=>[r,metric(r)]).filter(a=>a[1]!=null).sort((a,b)=>a[1]-b[1]);
  R.forEach(r=>r.t=0.08);vals.forEach(([r],i)=>r.t=0.12+0.88*(i/(vals.length-1||1))**0.9);
@@ -407,13 +409,15 @@ function controls(){
 }
 function legend(){
  const lp=['LPC','CPC','BQ','NDP','GPC'];
- $('#legend').innerHTML=`<b style="font-size:13px;display:block;margin:4px 0">${opts.mc==='pc'?(opts.dep?'Contract $ per person':'Federal $ per person'):'Change in contract $ vs the year before'}</b>`+lp.map(p=>{const c=pcol(p);return `<div class="row"><i style="background:linear-gradient(90deg,${mix(C.clay,c,.12)},${mix(C.clay,c,1)})"></i>${esc(D.parties[p].name)}</div>`}).join('')+`<div class="row" style="color:var(--mute)">less → more</div>${opts.h?'<div class="row"><span class="hatch"></span>Close race, stripes in the two leading parties</div>':''}${opts.b?'<div class="row"><span style="width:12px;height:12px;border-radius:50%;background:#f2b705;display:inline-block"></span>Budget commitment</div>':''}${opts.m?'<div class="row"><span style="width:12px;height:12px;border-radius:50%;background:#7a1fa2;display:inline-block"></span>Megacontract</div>':''}`}
+ $('#legend').innerHTML=`<b style="font-size:13px;display:block;margin:4px 0">${opts.mc==='tot'?(opts.dep?'Contract $ per riding':'Federal $ per riding'):opts.mc==='pc'?(opts.dep?'Contract $ per person':'Federal $ per person'):'Change in contract $ vs the year before'}</b>`+lp.map(p=>{const c=pcol(p);return `<div class="row"><i style="background:linear-gradient(90deg,${mix(C.clay,c,.12)},${mix(C.clay,c,1)})"></i>${esc(D.parties[p].name)}</div>`}).join('')+`<div class="row" style="color:var(--mute)">less → more</div>${opts.h?'<div class="row"><span class="hatch"></span>Close race, stripes in the two leading parties</div>':''}${opts.b?'<div class="row"><span style="width:12px;height:12px;border-radius:50%;background:#f2b705;display:inline-block"></span>Budget commitment</div>':''}${opts.m?'<div class="row"><span style="width:12px;height:12px;border-radius:50%;background:#7a1fa2;display:inline-block"></span>Megacontract</div>':''}`}
 function stories(){
  const P=D.parties,pc=r=>`--pc:${(P[r.rp]||P.IND)[C.dark?'dark':'light']}`;
  const per=[...R].map(r=>[r,(r.g+r.c)/r.pop]).sort((a,b)=>b[1]-a[1]).slice(0,10);const mx=per[0][1];
  $('#top').innerHTML=per.map(([r,v])=>`<button data-id="${r.id}" style="${pc(r)}"><span class="nm">${esc(r.name)}</span><span class="v">${money(v)}</span><span class="b" style="width:${v/mx*100}%"></span></button>`).join('');
- const cl=[...R].sort((a,b)=>a.mp-b.mp).slice(0,10);
- $('#close').innerHTML=cl.map(r=>`<button data-id="${r.id}" style="${pc(r)}"><span class="nm">${esc(r.name)}</span><span class="v">${r.mv.toLocaleString()} votes</span><span class="b" style="width:${Math.max(3,r.mp/cl[9].mp*100)}%"></span></button>`).join('');
+ const tt=[...R].map(r=>[r,r.g+r.c]).sort((a,b)=>b[1]-a[1]).slice(0,10);const tm=tt[0][1];
+ $('#money').innerHTML=tt.map(([r,v])=>`<button data-id="${r.id}" style="${pc(r)}"><span class="nm">${esc(r.name)}</span><span class="v">${money(v)}</span><span class="b" style="width:${v/tm*100}%"></span></button>`).join('');
+ const cl=[...R].sort((a,b)=>a.mv-b.mv).slice(0,10);
+ $('#close').innerHTML=cl.map(r=>`<button data-id="${r.id}" style="${pc(r)}"><span class="nm">${esc(r.name)}</span><span class="v">${r.mv.toLocaleString()} vote${r.mv===1?'':'s'}</span><span class="b" style="width:${Math.max(3,r.mv/cl[9].mv*100)}%"></span></button>`).join('');
  const mg=R.flatMap(r=>r.mega.map(m=>[r,m])).sort((a,b)=>b[1][0]-a[1][0]).slice(0,10);const mm=mg[0]?mg[0][1][0]:1;
  $('#mega').innerHTML=mg.map(([r,m])=>`<button data-id="${r.id}" style="--pc:#7a1fa2"><span class="nm">${esc(m[1])}, ${esc(r.name)}</span><span class="v">${money(m[0])}</span><span class="b" style="width:${m[0]/mm*100}%"></span></button>`).join('')||'<p>None in this window.</p>';
  $$('.bars').forEach(b=>b.onclick=e=>{const t=e.target.closest('button');if(t){select(byId[t.dataset.id]);box.scrollIntoView({behavior:'smooth',block:'center'})}});
@@ -421,7 +425,7 @@ function stories(){
  const cs=R.filter(r=>r.close),os=R.filter(r=>!r.close),pp=a=>a.reduce((s,r)=>s+r.g+r.c,0)/a.reduce((s,r)=>s+r.pop,0);
  const a=pp(cs),b=pp(os),tot=R.reduce((s,r)=>s+r.g+r.c,0);
  $('#hl').textContent=a>b?`Close ridings drew ${money(a)} a person in federal money, safe seats ${money(b)}`:`Safe seats drew ${money(b)} a person in federal money, close ridings ${money(a)}`;
- $('#deck').textContent=`Since the April 28, 2025 election, ${money(tot)} in federal grants and contracts has gone to recipients in Canada's 343 ridings. ${cs.length} seats were won by a narrow margin. Click any piece of the map to see who holds it and what it received.`;
+ $('#deck').textContent=`Since the April 28, 2025 election, ${money(tot)} in federal grants and contracts has gone to recipients in Canada's 343 ridings. ${cs.length} seats were won by a narrow margin. Click any riding on the map to see who holds it and what it received.`;
  $('#figs').innerHTML=`<div><b>${money(tot)}</b><span>grants and contracts placed</span></div><div><b>${cs.length}</b><span>close ridings</span></div><div><b>${R.filter(r=>r.mega.length).length}</b><span>ridings with megacontracts</span></div>`;
 }
 /* ---------- load ---------- */
