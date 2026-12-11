@@ -286,6 +286,7 @@ $('#nav').addEventListener('click',e=>{if(e.target.closest('a')){e.preventDefaul
 const root=document.documentElement;
 const DEF={dir:'mag',cp:'right',upper:[],side:['timeline','departments','colour','layers'],lower:['latest','money','close','mega','about']};
 let L=Object.assign({},DEF,store.get('toc-layout',{}));
+if(!L.m2){for(const k of ['upper','side','lower'])L[k]=(L[k]||[]).filter(i=>i!=='money');const i=L.lower.indexOf('close');L.lower.splice(i<0?L.lower.length:i,0,'money');L.m2=1;store.set('toc-layout',L)}
 function applyLayout(){
  root.dataset.dir=L.dir;$$('#dirs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===L.dir));
  const m=$('#root');m.classList.remove('ctl-left','ctl-top');if(L.cp!=='right')m.classList.add('ctl-'+L.cp);
