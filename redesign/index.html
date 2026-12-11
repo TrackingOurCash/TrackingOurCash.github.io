@@ -460,12 +460,11 @@ function stories(){
 /* ---------- latest spending ---------- */
 let lf='all',lshow=innerWidth<=760?4:8;
 const fdate=d=>new Date(d+'T12:00:00').toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric'});
-function postText(x,r){const P=D.parties,pn=p=>(P[p]||{name:p}).name;
- const where=[x.city,x.prov].filter(Boolean).join(', ');
- let t=`${money(x.v)} ${x.k==='g'?'grant':'contract'} from ${x.dept} to ${x.who}${where?` (${where})`:''}`;
- const tail=`\nRiding: ${r.name}, held by ${r.rep} (${pn(r.rp)})${r.close?`, won by ${r.mv.toLocaleString()} vote${r.mv===1?'':'s'}`:''}.${x.url?'\n'+x.url:''}`;
- const room=270-t.length-tail.length-6; if(x.what&&room>20)t+=`: "${x.what.length>room?x.what.slice(0,room-1)+'…':x.what}"`;
- return t+tail}
+function postText(x,r){
+ const amt='$'+x.v.toLocaleString('fr-CA').replace(/\s/g,' ');
+ const what=x.k==='g'?`${x.prog||x.what} grant`:`${x.what} contract`;
+ const t=`${x.dept}, ${r.rep}, ${x.who} ${what}, ${[x.city,x.prov].filter(Boolean).join(', ')}, ${amt}, #TrackingOurCash ${r.rp} riding: ${r.name} (${r.rep})${r.close?`, won by ${r.mv.toLocaleString()} vote${r.mv===1?'':'s'}`:''}`;
+ return x.url&&t.length<250?t+' '+x.url:t}
 function feed(){
  const P=D.parties;let L2=D.latest.filter(x=>byId[x.rid]);
  if(lf==='g'||lf==='c')L2=L2.filter(x=>x.k===lf);if(lf==='big')L2=L2.filter(x=>x.v>=1e6);if(lf==='close')L2=L2.filter(x=>byId[x.rid].close);
