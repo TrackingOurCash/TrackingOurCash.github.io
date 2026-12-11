@@ -1,6 +1,6 @@
 <title>Riding Spending Map</title>
 <meta name="claude:viewport-fit-sides" content="cover">
-<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=IBM+Plex+Sans:wght@400;600&family=Source+Serif+4:opsz,wght@8..60,600&display=swap">
+<link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Nunito:wght@400;600;700;800&display=swap">
 <script src="https://cdnjs.cloudflare.com/ajax/libs/d3/7.9.0/d3.min.js"></script>
 <style>
 /* Layout: one wide national map, a strip of city insets under it, a detail panel at the side; party colour is the base, spending is the saturation. */
@@ -242,6 +242,54 @@ tbody tr.sel td { border-bottom-color: var(--focus); }
 .ctlname { font-size: 12px; font-weight: 600; color: var(--muted); text-transform: uppercase; letter-spacing: .04em; }
 .seg.toggles button[aria-pressed="false"] { opacity: .75; }
 .seg.toggles button[aria-pressed="true"]::before { content: "✓ "; }
+.freshav{display:inline-grid;place-items:center;width:22px;height:22px;border-radius:50%;color:#fff;font-weight:800;font-size:13px;margin-right:6px;vertical-align:middle}
+/* ---- Clay Studio look (same palette, fonts and type sizes as the home page, scripts/clay/index.html) ---- */
+:root {
+  color-scheme: light;
+  --page: #f7dcc8; --surface: #fdebdf; --ink: #2b1a14; --ink-2: #7a5546; --muted: #9a7564;
+  --grid: #eec3a8; --axis: #d9ab8e; --border: rgba(120,60,30,0.16); --water: #8fcbdc; --nodata: #e8cdb8;
+  --sel: #2b1a14; --focus: #ff5a36; --before: #d9ab8e; --after: #7a5546;
+  --land: #fbf1e6; --otherland: #ecd0bb; --acc: #ff5a36; --clay-shadow: rgba(120,60,30,0.14); --clay-hi: rgba(255,255,255,0.5);
+  --fs-h: 22px; --fs-b: 15px; --fs-c: 14px; --fs-s: 13px;
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --page: #2a1d1a; --surface: #3a2a25; --ink: #f7e6da; --ink-2: #cfae9f; --muted: #a88a7c;
+    --grid: #4d3830; --axis: #5e463c; --border: rgba(255,255,255,0.10); --water: #163f4b; --nodata: #4a3a34;
+    --sel: #f7e6da; --before: #5e463c; --after: #cfae9f; --land: #5a4740; --otherland: #4a3530; --clay-shadow: rgba(0,0,0,0.28); --clay-hi: rgba(255,255,255,0.05);
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --page: #2a1d1a; --surface: #3a2a25; --ink: #f7e6da; --ink-2: #cfae9f; --muted: #a88a7c;
+  --grid: #4d3830; --axis: #5e463c; --border: rgba(255,255,255,0.10); --water: #163f4b; --nodata: #4a3a34;
+  --sel: #f7e6da; --before: #5e463c; --after: #cfae9f; --land: #5a4740; --otherland: #4a3530; --clay-shadow: rgba(0,0,0,0.28); --clay-hi: rgba(255,255,255,0.05);
+}
+body { font: var(--fs-b)/1.5 Nunito, system-ui, -apple-system, "Segoe UI", sans-serif; }
+h1 { font: 600 clamp(28px, 3.4vw, 40px)/1.08 Fredoka, Nunito, sans-serif; letter-spacing: -0.01em; }
+h2 { font: 600 var(--fs-h)/1.15 Fredoka, Nunito, sans-serif; }
+h3 { font: 600 16px/1.2 Fredoka, Nunito, sans-serif; }
+.sub { font-size: var(--fs-b); }
+.card { border: 0; border-radius: 22px; padding: 16px 18px;
+  box-shadow: inset 0 2px 0 var(--clay-hi), inset 0 -4px 0 var(--clay-shadow), 0 6px 0 var(--clay-shadow); }
+.mapcard { padding: 10px; }
+#svg { border-radius: 18px; }
+.nav { gap: 6px; }
+.nav a { font: 600 var(--fs-c)/1.2 Nunito, sans-serif; border: 0; padding: 8px 14px; background: var(--surface); color: var(--ink-2); box-shadow: 0 3px 0 var(--clay-shadow); }
+.nav a:hover { color: var(--ink); }
+.nav a[aria-current="page"] { background: var(--acc); color: #fff; }
+.seg { border: 0; border-radius: 999px; padding: 3px; gap: 2px; box-shadow: 0 3px 0 var(--clay-shadow); }
+.seg button { border-radius: 999px; font-size: var(--fs-c); }
+.seg button[aria-pressed="true"] { background: var(--acc); color: #fff; }
+select, input[type=search], input[type=text] { border-radius: 999px; padding: 7px 12px; font-size: var(--fs-c); border-color: transparent; box-shadow: 0 3px 0 var(--clay-shadow); }
+label.chk, .controls { font-size: var(--fs-c); }
+button { font-family: inherit; }
+#tip { border: 0; border-radius: 14px; box-shadow: 0 6px 0 var(--clay-shadow), 0 8px 22px rgba(60,30,15,0.18); font-size: var(--fs-s); }
+.small, .muted.small, .note, .legend { font-size: var(--fs-s); }
+table { font-size: var(--fs-c); }
+a { color: inherit; text-decoration-color: var(--acc); text-underline-offset: 2px; }
+.nav a, .seg button { text-decoration: none; }
 </style>
 
 <div class="wrap">
@@ -287,6 +335,12 @@ tbody tr.sel td { border-bottom-color: var(--focus); }
       <div class="legend" id="legend"></div>
     </div>
     <div class="card" id="panel"><p class="muted">Hover a riding for a summary. Click it for the MP, the 2025 result and its largest grants.</p></div>
+  </div>
+
+  <div class="card" id="freshCard" hidden style="margin-top:16px">
+    <h2 style="margin-top:0">Newly published</h2>
+    <p class="small muted" id="freshNote"></p>
+    <ul class="grants" id="freshList"></ul>
   </div>
 
   <div class="card" id="seatsCard" hidden>
@@ -1523,7 +1577,7 @@ const DEPT0 = {dept: D.dept, deptBefore: D.deptBefore, ct: CT ? CT.dept : null};
 const WIN0 = Object.assign({}, WIN);
 function applyTimeline(key) {
   const w = TL && TL[key];
-  if (!w || key === "carney") {
+  if (!w) {
     WIN = Object.assign({}, WIN0, w ? {start: w.start, end: w.end} : {});
     for (const [n, r] of Object.entries(R)) Object.assign(r, ORIG[n]);
     D.dept = DEPT0.dept; D.deptBefore = DEPT0.deptBefore;
@@ -1539,9 +1593,10 @@ function applyTimeline(key) {
     }
     D.dept = w.dept; D.deptBefore = w.deptBefore;
     if (CT) {
-      const cw = (CTL && CTL[key]) || {ridings: {}, dept: {}};
-      for (const [n, c] of Object.entries(CT.ridings)) { const a = cw.ridings[n] || [0, 0, 0, 0, 0]; Object.assign(c, {after_adj: a[0], after_total: a[1], after_n: a[2], before_adj: a[3], before_total: a[4]}); }
-      CT.dept = cw.dept;
+      const cw = CTL && CTL[key];
+      if (cw) { for (const [n, c] of Object.entries(CT.ridings)) { const a = cw.ridings[n] || [0, 0, 0, 0, 0]; Object.assign(c, {after_adj: a[0], after_total: a[1], after_n: a[2], before_adj: a[3], before_total: a[4]}); }
+                CT.dept = cw.dept; }
+      else { for (const [n, c] of Object.entries(CT.ridings)) Object.assign(c, CORIG[n]); CT.dept = DEPT0.ct; }
     }
   }
   YEARS = WIN.years;
@@ -1587,4 +1642,31 @@ document.getElementById("chgBtn").title = "How much more or less money than in t
 render();
 // A #r= riding link opens its panel only now: the panel uses charts and constants defined further up the script.
 openFromHash();
+// ---- Newly published: grants that first appeared in the government's file on the last few refreshes ----
+if (D.fresh && D.fresh.length) {
+  const e = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  const days = [...new Set(D.fresh.map(f => f.seen))];
+  document.getElementById("freshNote").textContent = `Grants that appeared in the federal open-data file on ${days.join(", ")}, newest first. The site checks the file every hour; the date in grey is when each agreement starts, which can be months earlier.`;
+  // The post follows the layout news accounts use: minister, department and MP tagged, then the grant, then the riding.
+  const X = D.x || {mps: {}, depts: {}, ministers: {}};
+  const tag = (handle, name) => handle ? "@" + handle : name;
+  const postText = f => {
+    const r = R[f.riding] || {}, mn = X.ministers[f.dept], mr = mn && R[mn];
+    const who = [mr ? tag(X.mps[mn], mr.rep) : null, tag(X.depts[f.dept], f.dept), r.rep ? tag(X.mps[f.riding], r.rep) : null].filter((v, i, a) => v && a.indexOf(v) === i);
+    const amt = "$" + Math.round(f.v).toLocaleString("en-CA");
+    return `.${who.join(", ")}, ${f.who} ${f.prog} grant, ${f.city}, ${amt}, ${f.prov}, #TrackingOurCash ${r.rep_party || ""} riding ${r.name || ""}${r.rep ? " " + tag(X.mps[f.riding], r.rep) : ""}${recordUrl(f) ? " " + recordUrl(f) : ""}`;
+  };
+  const hl = t => e(t).replace(/(^|[\s.,(])(@[A-Za-z0-9_]{1,15})/g, '$1<b style="color:var(--focus)">$2</b>').replace(/\$[\d,]+/, m => `<b>${m}</b>`);
+  document.getElementById("freshList").innerHTML = D.fresh.map(f => { const r = R[f.riding] || {}; const u = recordUrl(f);
+    return `<li><span class="freshav" aria-hidden="true" style="background:var(${PVAR[r.rep_party || r.party_won]})">$</span><span class="muted">${e(f.seen)} · ${fmt$(f.v)}</span><br>${hl(postText(f))}<br>
+      <a href="#" data-fresh="${e(f.riding)}">${e(r.name || f.riding)}</a>${r.close ? ' <span class="tag">close</span>' : ""}${u ? ` · <a href="${e(u)}" target="_blank" rel="noopener">source record</a>` : ""}
+      <button type="button" class="linkbtn" data-post="${D.fresh.indexOf(f)}">Copy post</button></li>`; }).join("");
+  document.getElementById("freshList").onclick = async ev => {
+    const b = ev.target.closest("[data-post]");
+    if (b) { const t = postText(D.fresh[b.dataset.post]); try { await navigator.clipboard.writeText(t); b.textContent = "Copied"; } catch (err) { prompt("Copy this post:", t); } return; }
+    const a = ev.target.closest("[data-fresh]"); if (!a) return; ev.preventDefault(); select(a.dataset.fresh); document.getElementById("panel").scrollIntoView({behavior: "smooth", block: "center"}); };
+  document.getElementById("freshCard").hidden = false;
+}
+// Open on the default period running to today, so grants appear as soon as they are published.
+if (TL && TL.carney) applyTimeline("carney");
 </script>

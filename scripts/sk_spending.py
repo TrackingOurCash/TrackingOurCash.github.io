@@ -70,6 +70,7 @@ VOLUMES = {
     "2023-24": "https://www.saskatchewan.ca/-/media/news-release-backgrounders/2024/oct/2023-24-public-accounts-volume-2.pdf",
     "2024-25": "https://www.saskatchewan.ca/-/media/news-release-backgrounders/2025/oct/2024-25-volume-2---5155.pdf",
 }
+KNOWN_2025_26 = "https://www.saskatchewan.ca/-/media/news-release-backgrounders/2026/oct/2025-26-volume-2.pdf"
 SEARCH_URL = "https://duckduckgo.com/?q={q}+Saskatchewan+grant"  # {q}: the recipient, URL-encoded by the page
 PUBLICATIONS_CATEGORY = "https://publications.saskatchewan.ca/api/v1/categories/893"  # Public Accounts Documents
 
@@ -158,6 +159,11 @@ def check_2025_26():
     """Look in the publications centre for a 2025-26 Volume 2; download it if listed."""
     target = DL / "pa_vol2_2025-26.pdf"
     if target.exists():
+        VOLUMES["2025-26"] = KNOWN_2025_26
+        return True
+    # Released 29 October 2026; the direct link is tried first, the publications centre second.
+    if fetch(KNOWN_2025_26, target):
+        VOLUMES["2025-26"] = KNOWN_2025_26
         return True
     try:
         req = urllib.request.Request(PUBLICATIONS_CATEGORY, headers={"Accept": "application/json", "User-Agent": "Mozilla/5.0"})

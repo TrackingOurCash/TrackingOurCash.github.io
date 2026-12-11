@@ -16,7 +16,7 @@ ROOT = Path(__file__).resolve().parent.parent
 DATA = ROOT / "data"
 OUTDIR = ROOT / "output"
 
-NAV = [{"href": "index.html", "label": "Federal ridings"}, {"href": "budget.html", "label": "Budget by riding"}, {"href": "byelections.html", "label": "By-election ridings"}, {"href": "bc.html", "label": "British Columbia"}, {"href": "alberta.html", "label": "Alberta"},
+NAV = [{"href": "index.html", "label": "Federal ridings"}, {"href": "details.html", "label": "Federal details"}, {"href": "budget.html", "label": "Budget by riding"}, {"href": "bc.html", "label": "British Columbia"}, {"href": "alberta.html", "label": "Alberta"},
        {"href": "saskatchewan.html", "label": "Saskatchewan"}, {"href": "manitoba.html", "label": "Manitoba"}, {"href": "ontario.html", "label": "Ontario"},
        {"href": "quebec.html", "label": "Quebec"}, {"href": "nb.html", "label": "New Brunswick"}, {"href": "pei.html", "label": "PEI"}, {"href": "ns.html", "label": "Nova Scotia"}, {"href": "nl.html", "label": "Newfoundland"},
        {"href": "yukon.html", "label": "Yukon"}, {"href": "nwt.html", "label": "NWT"}, {"href": "nunavut.html", "label": "Nunavut"},
@@ -111,7 +111,7 @@ def federal():
         ridings[n] = rec
     config = {
         "title": "Where federal grants went after the 2025 election",
-        "nav": [dict(x, current=x["href"] == "index.html") for x in NAV],
+        "nav": [dict(x, current=x["href"] == "details.html") for x in NAV],
         "ministers": minfo and {"head": minfo.get("head"), "source": minfo.get("source"), "note": minfo.get("note"), "as_of": json.load(open(DATA / "ministers.json"))["as_of"], "govParty": "LPC"},
         "level": "riding", "levelPlural": "ridings", "levelTitle": "Riding", "region": "province", "regionTitle": "Prov.",
         "rep": "MP", "electionYear": "2025", "popLabel": pop_label()[0],
@@ -197,7 +197,7 @@ def federal():
     config["legislatureInGrid"] = True  # the federal inset grid has room for it
     payload = {"config": config, "meta": m, "groups": sp["groups"], "ridings": ridings, "dept": sp["dept_by_riding"], "budget": budget,
                "legislature": legislature_for("Canada"),
-               "deptBefore": sp["dept_by_riding_before"], "recipients": sp.get("recipients", []), "contracts": contracts_payload, "timelines": sp.get("timelines"), "geo": json.load(open(DATA / "ridings_geo.json")), "land": land_for(config["insets"]),
+               "deptBefore": sp["dept_by_riding_before"], "recipients": sp.get("recipients", []), "contracts": contracts_payload, "timelines": sp.get("timelines"), "fresh": sp.get("fresh") or [], "x": json.load(open(DATA / "x_handles.json")) if (DATA / "x_handles.json").exists() else None, "geo": json.load(open(DATA / "ridings_geo.json")), "land": land_for(config["insets"]),
                "geoFine": json.load(open(DATA / "ridings_geo_fine.json")) if (DATA / "ridings_geo_fine.json").exists() else {"features": []}}
     return payload, sp["ridings"]
 
@@ -287,6 +287,18 @@ def budget_page(fed_payload, sp):
     return payload
 
 
+def byelection_lead(be):
+    """Past tense once polling day is behind us, with the preliminary winners from data/byelections.json."""
+    day = be["meta"]["polling_day"]
+    if date.today().isoformat() <= day:
+        return f"Six seats go to the polls on {day}. "
+    won = [h for h in be.get("held", []) if h.get("date") == day]
+    if not won:
+        return f"Six seats went to the polls on {day}. "
+    res = "; ".join(f"{h['name']}: {h['winner']} ({h['party']}{', gain from ' + h['previous_party'] if h.get('previous_party') and h['previous_party'] != h['party'] else ' hold'})" for h in won)
+    return f"Six seats went to the polls on {day}. Preliminary results: {res}. "
+
+
 def byelection_page(fed_payload, sp):
     be = json.load(open(DATA / "byelection_detail.json"))
     est = json.load(open(DATA / "budget_estimate.json"))
@@ -297,9 +309,9 @@ def byelection_page(fed_payload, sp):
     fc = fed_payload["config"]
     held = [{"date": h["date"], "label": "by-elections", "kind": "event"} for h in {h["date"]: h for h in be["held"]}.values()]
     marks = held + [{"date": be["meta"]["polling_day"], "label": "polling day", "kind": "event"}]
-    cfg = special_config(fc, mode="byelection", title="By-election ridings: what the government has spent there",
+    cfg = special_config(fc, mode="byelection", title="By-elections of December 2026: what the government spent in those ridings",
                          nav=[dict(x, current=x["href"] == "byelections.html") for x in NAV], insets=insets, focus=focus, defaultSort="pc", timelineTitle="Grants by month, with budget days and by-elections",
-                         subtitle=f"Six seats go to the polls on {be['meta']['polling_day']}. For each: every federal grant and contribution placed there since the {be['meta']['election']} election, "
+                         subtitle=byelection_lead(be) + f"For each: every federal grant and contribution placed there since the {be['meta']['election']} election, "
                                   f"the contracts billed from there, any megacontract, every budget measure that names it, and its estimated share of each budget. "
                                   f"Ranks compare grants per person with all 343 ridings.",
                          notes=[
@@ -922,7 +934,8 @@ def write_page(payload, name):
     out = OUTDIR / (("riding_spending_map" if name == "index" else name) + ".html")
     out.write_text(full)
     if name == "index":
-        (OUTDIR / "index.html").write_text(full)  # the nav links point here, on the website and when opened locally
+        (OUTDIR / "details.html").write_text(full)  # the full federal tables; index.html is the Clay Studio page (clay_build.py)
+        (OUTDIR / "index.html").write_text(full)  # stands in until clay_build.py writes the new home page
     print(out, f"{out.stat().st_size / 1e6:.2f} MB")
     fragment = render(payload, ARTIFACT_URLS)
     return fragment if name == "index" else fragment.replace("<title>Riding Spending Map</title>", f"<title>{payload['config']['title']}</title>", 1)
@@ -1062,6 +1075,13 @@ def main():
     if (DATA / "budget_estimate.json").exists():
         bp = budget_page(payload, sp)
         write_special(bp, "budget")
+        try:
+            import clay_build
+            clay_build.build(bp, payload)
+        except Exception as e:  # keep the classic page as the home page rather than publish a broken one
+            print(f"WARNING: Clay Studio home page not built ({e!r}); index.html stays the classic federal page")
+            with open(DATA / "build_warnings.txt", "a") as w:
+                w.write(f"WARNING: home page (clay_build.py) failed: {e!r}\n")
         src_pages.append(("budget.html", label["budget.html"], bp["config"]["notes"]))
         b = {x["key"]: x for x in bp["estimates"]}
         with open(OUTDIR / "budget_by_riding.csv", "w", newline="") as f:

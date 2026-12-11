@@ -16,7 +16,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parent.parent
 OUT = ROOT / "output"
 DATA = ROOT / "data"
-PAGES = ["index.html", "budget.html", "byelections.html", "bc.html", "alberta.html", "saskatchewan.html", "manitoba.html", "ontario.html", "quebec.html",
+PAGES = ["index.html", "details.html", "budget.html", "byelections.html", "bc.html", "alberta.html", "saskatchewan.html", "manitoba.html", "ontario.html", "quebec.html",
          "nb.html", "pei.html", "ns.html", "nl.html", "yukon.html", "nwt.html", "nunavut.html", "international.html", "sources.html"]
 
 
@@ -38,12 +38,23 @@ def main():
             continue
         html = f.read_text(errors="replace")
         sizes[p] = len(html.encode())
+        live_name = p
+        if p == "index.html" and "data.json" in html and (OUT / "data.json").exists():
+            # The Clay Studio home page loads its figures from data.json: check that file instead of the page shell.
+            live_name = "data.json"
+            sizes[p] = (OUT / "data.json").stat().st_size
+            try:
+                n = len(json.load(open(OUT / "data.json"))["ridings"])
+                if n < 340:
+                    problems.append(f"data.json has only {n} ridings")
+            except Exception as e:  # noqa: BLE001
+                problems.append(f"data.json does not read: {e!r}")
         if "/*__DATA__*/null" in html:
             problems.append(f"{p} has no data in it")
         if p != "sources.html" and sizes[p] < 300_000:
             problems.append(f"{p} is only {sizes[p]:,} bytes")
         if base:
-            live = live_size(base, p)
+            live = live_size(base, live_name)
             if live and sizes[p] < 0.6 * live:
                 problems.append(f"{p} shrank from {live:,} to {sizes[p]:,} bytes against the live site")
     warnings = [w for w in (DATA / "build_warnings.txt").read_text().splitlines() if w.strip()] if (DATA / "build_warnings.txt").exists() else []
