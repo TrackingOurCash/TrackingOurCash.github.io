@@ -149,6 +149,17 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
 [data-dir=clay] .item{border:0;box-shadow:0 4px 0 rgba(120,60,30,.12);background:var(--clay)}
 [data-dir=paper] .item{border:0;border-top:1px solid var(--ink);border-radius:0;background:none;padding-inline:0}
 [data-dir=paper] .feed{column-gap:24px}
+.feed{grid-template-columns:minmax(0,1fr)!important;gap:0;border-top:1px solid var(--rule);max-width:760px}
+.post{display:grid;grid-template-columns:44px minmax(0,1fr);gap:12px;padding:14px 4px;border-bottom:1px solid var(--rule);font-size:15px}
+.post .av{width:44px;height:44px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font:800 22px/1 var(--disp)}
+.post .ph{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--mute);font-size:14px}
+.post .ph b{color:var(--ink)}
+.post .pt{margin:4px 0 6px;line-height:1.45;overflow-wrap:anywhere}
+.post .at{color:#1d6fd8}
+.post .acts{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13px}
+.post .acts button{background:none;border:1px solid var(--rule);border-radius:var(--rad);padding:6px 10px;cursor:pointer;min-height:32px}
+.post .rid{border:0!important;padding:4px 0!important}
+.post .rid::before{content:"";display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--pc);margin-right:6px}
 .toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:#111;color:#fff;padding:10px 16px;border-radius:8px;font:500 14px Inter,sans-serif;z-index:60;opacity:0;transition:opacity .2s;pointer-events:none}
 .toast.on{opacity:1}
 .copybox{display:none;width:100%;font:13px/1.4 ui-monospace,monospace;min-height:80px;margin-top:6px}
@@ -255,7 +266,7 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
  </div>
  <div class="lower" id="lower">
   <section class="sec wide" data-sec="latest"><h3>Latest spending</h3>
-   <p class="note lnote">The newest federal grants and contracts placed in a riding, newest first. The live site adds each day's new records as the government publishes them.</p>
+   <p class="note lnote">Each new federal grant or contract, written up as a post: the minister, department and MP, then the recipient, program, place and amount, then the riding. Press Copy post to share it. The live site adds new records within about an hour of the government publishing them.</p>
    <div class="fchips" id="lf" role="group" aria-label="Filter latest spending"><button class="chip" aria-pressed="true" data-f="all">All</button><button class="chip" aria-pressed="false" data-f="g">Grants</button><button class="chip" aria-pressed="false" data-f="c">Contracts</button><button class="chip" aria-pressed="false" data-f="big">$1M and up</button><button class="chip" aria-pressed="false" data-f="close">Close ridings</button></div>
    <div class="feed" id="feed"></div><button class="more" id="lmore">Show more</button></section>
   <section class="sec" data-sec="money"><h3>Money per riding</h3><div class="bars" id="money"></div></section>
@@ -467,7 +478,7 @@ function stories(){
 }
 
 /* ---------- latest spending ---------- */
-let lf='all',lshow=innerWidth<=760?4:8;
+let lf='all',lshow=6;
 const fdate=d=>new Date(d+'T12:00:00').toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric'});
 function postText(x,r){ // same layout as the live site: minister, department and MP tagged, then the grant, then the riding
  const X=D.x||{mps:{},depts:{},ministers:{}},tag=(h,n)=>h?'@'+h:n,mn=X.ministers[x.dept],mr=mn&&byId[mn];
@@ -477,16 +488,17 @@ function postText(x,r){ // same layout as the live site: minister, department an
 function feed(){
  const P=D.parties;let L2=D.latest.filter(x=>byId[x.rid]);
  if(lf==='g'||lf==='c')L2=L2.filter(x=>x.k===lf);if(lf==='big')L2=L2.filter(x=>x.v>=1e6);if(lf==='close')L2=L2.filter(x=>byId[x.rid].close);
- $('#feed').innerHTML=L2.slice(0,lshow).map((x,i)=>{const r=byId[x.rid];return `<article class="item"><div class="top"><span>${fdate(x.d)}</span><span class="kind">${x.k==='g'?'Grant':'Contract'}</span></div>
-  <div class="amt">${money(x.v)}</div><div class="who">${esc(x.who)}</div><div class="what">${esc(x.what)}</div><div style="font-size:13px">${esc(x.dept)}</div>
-  <button class="rid" data-id="${r.id}" style="--pc:${(P[r.rp]||P.IND)[C.dark?'dark':'light']}"><span>${esc(r.name)}</span>· ${esc(r.rep)}${r.close?'<span class="badge">Close</span>':''}</button>
-  <div class="acts">${x.url?`<a href="${esc(x.url)}">Source record</a>`:''}<button data-post="${D.latest.indexOf(x)}">Copy as post</button></div></article>`}).join('')||'<p>No records match.</p>';
+ const hl=t=>esc(t).replace(/(^|[\s.,(])(@[A-Za-z0-9_]{1,15})/g,'$1<span class="at">$2</span>').replace(/\$[\d,]+/,m=>`<b>${m}</b>`).replace(/#TrackingOurCash/,'<span class="at">#TrackingOurCash</span>');
+ $('#feed').innerHTML=L2.slice(0,lshow).map(x=>{const r=byId[x.rid];return `<article class="post"><div class="av" aria-hidden="true">$</div><div>
+  <div class="ph"><b>TrackingOurCash</b><span>${fdate(x.d)}</span><span class="kind">${x.k==='g'?'Grant':'Contract'}</span></div>
+  <p class="pt">${hl(postText(x,r))}</p>
+  <div class="acts"><button class="rid" data-id="${r.id}" style="--pc:${(D.parties[r.rp]||D.parties.IND)[C.dark?'dark':'light']}"><span>${esc(r.name)}</span></button>${r.close?'<span class="badge">Close</span>':''}${x.url?`<a href="${esc(x.url)}">Source record</a>`:''}<button data-post="${D.latest.indexOf(x)}">Copy post</button></div></div></article>`}).join('')||'<p>No records match.</p>';
  $('#lmore').style.display=L2.length>lshow?'':'none'}
-$('#lf').onclick=e=>{const b=e.target.closest('button');if(!b)return;lf=b.dataset.f;lshow=innerWidth<=760?4:8;$$('#lf button').forEach(x=>x.setAttribute('aria-pressed',x===b));feed()};
+$('#lf').onclick=e=>{const b=e.target.closest('button');if(!b)return;lf=b.dataset.f;lshow=6;$$('#lf button').forEach(x=>x.setAttribute('aria-pressed',x===b));feed()};
 $('#lmore').onclick=()=>{lshow+=12;feed()};
 $('#feed').onclick=async e=>{const r=e.target.closest('.rid');if(r){select(byId[r.dataset.id]);box.scrollIntoView({behavior:'smooth',block:'center'});return}
  const p=e.target.closest('[data-post]');if(!p)return;const x=D.latest[p.dataset.post];const t=postText(x,byId[x.rid]);
- try{await navigator.clipboard.writeText(t);toast('Post text copied')}catch(err){const ta=document.createElement('textarea');ta.value=t;ta.rows=5;ta.style.cssText='width:100%;font-size:13px';ta.readOnly=true;p.closest('.item').appendChild(ta);ta.select();toast('Select and copy the text below the card')}};
+ try{await navigator.clipboard.writeText(t);toast('Post text copied')}catch(err){const ta=document.createElement('textarea');ta.value=t;ta.rows=5;ta.style.cssText='width:100%;font-size:13px';ta.readOnly=true;p.closest('.post').appendChild(ta);ta.select();toast('Select and copy the text below the card')}};
 /* ---------- load ---------- */
 (async()=>{
  try{
