@@ -74,6 +74,7 @@ a{color:inherit}
 .legend:not([open]){padding:6px 10px}
 .legend .row{display:flex;align-items:center;gap:6px}
 .legend i{display:inline-block;width:64px;height:10px;border-radius:5px}
+.legend .lpin{display:inline-grid;place-items:center;width:16px;height:16px;border-radius:50% 50% 50% 0;transform:rotate(-45deg);background:var(--c);color:#fff;font:800 10px/1 Nunito,sans-serif}
 .legend .hatch{width:22px;height:14px;border-radius:3px;background:repeating-linear-gradient(45deg,#d71920 0 4px,#1b4c9e 4px 8px)}
 .card{position:absolute;right:12px;top:68px;width:340px;max-height:calc(100% - 140px);overflow:auto;background:var(--bg);border:1px solid var(--rule);border-radius:var(--rad);padding:16px 16px 14px;box-shadow:0 10px 30px rgba(0,0,0,.18);display:none}
 .card.on{display:block}
@@ -370,10 +371,18 @@ function draw(){
   if(relief){ctx.globalCompositeOperation='overlay';ctx.drawImage(relief,0,0,D.W,D.H)}ctx.restore();
   setT(-3,-5);ctx.lineWidth=3*lw;ctx.strokeStyle=C.ink;ctx.stroke(sel.p);setT()}
  ctx.setTransform(dpr,0,0,dpr,0,0);
- const ball=(x,y,r,col)=>{ctx.fillStyle='rgba(0,0,0,.22)';ctx.beginPath();ctx.ellipse(x+r*.35,y+r*.7,r*.95,r*.45,0,0,7);ctx.fill();const g=ctx.createRadialGradient(x-r*.35,y-r*.4,r*.1,x,y,r);g.addColorStop(0,'rgba(255,255,255,.95)');g.addColorStop(.25,col);g.addColorStop(1,mix(hex(col),[0,0,0],.35));ctx.fillStyle=g;ctx.beginPath();ctx.arc(x,y,r,0,7);ctx.fill()};
+ const pin=(x,y,r,col)=>{ // a clay map pin standing on (x,y), with a $ on its head
+  const h=r*2.6,cy=y-h;
+  ctx.fillStyle='rgba(0,0,0,.25)';ctx.beginPath();ctx.ellipse(x+r*.25,y,r*.7,r*.25,0,0,7);ctx.fill();
+  ctx.beginPath();ctx.moveTo(x,y);ctx.bezierCurveTo(x-r*.35,y-r*.9,x-r,cy+r*.75,x-r,cy);ctx.arc(x,cy,r,Math.PI,0);ctx.bezierCurveTo(x+r,cy+r*.75,x+r*.35,y-r*.9,x,y);ctx.closePath();
+  const g=ctx.createRadialGradient(x-r*.4,cy-r*.45,r*.1,x,cy,r*1.4);g.addColorStop(0,mix(hex(col),[255,255,255],.55));g.addColorStop(.35,col);g.addColorStop(1,mix(hex(col),[0,0,0],.4));
+  ctx.save();ctx.shadowColor='rgba(0,0,0,.3)';ctx.shadowBlur=4;ctx.shadowOffsetX=1.5;ctx.shadowOffsetY=2;ctx.fillStyle=g;ctx.fill();ctx.restore();
+  ctx.lineWidth=1;ctx.strokeStyle=mix(hex(col),[0,0,0],.45);ctx.stroke();
+  ctx.fillStyle='#fffaf0';ctx.beginPath();ctx.arc(x,cy,r*.62,0,7);ctx.fill();
+  ctx.fillStyle=mix(hex(col),[0,0,0],.15);ctx.font=`800 ${Math.round(r*1.05)}px Nunito,Inter,sans-serif`;ctx.textAlign='center';ctx.textBaseline='middle';ctx.fillText('$',x,cy+r*.05);ctx.textBaseline='alphabetic'};
  const zs=Math.min(1.6,Math.max(.7,Math.sqrt(k/fitK)/1.4));
- if(opts.b)for(const r of R)if(r.bsum){const x=sx(r.pt[0]),y=sy(r.pt[1]);if(x<-20||y<-20||x>W+20||y>H+20)continue;ball(x-6*zs,y,(3+Math.sqrt(r.bsum)/9)*zs,'#f2b705')}
- if(opts.m)for(const r of R)if(r.mega.length){const x=sx(r.pt[0]),y=sy(r.pt[1]);if(x<-20||y<-20||x>W+20||y>H+20)continue;ball(x+6*zs,y-4*zs,(4+Math.sqrt(r.mega.reduce((a,m)=>a+m[0],0)/1e8)*2.2)*zs,'#7a1fa2')}
+ if(opts.b)for(const r of R)if(r.bsum){const x=sx(r.pt[0]),y=sy(r.pt[1]);if(x<-20||y<-20||x>W+20||y>H+20)continue;pin(x-5*zs,y,(5+Math.sqrt(r.bsum)/12)*zs,'#ff1f1f')}
+ if(opts.m)for(const r of R)if(r.mega.length){const x=sx(r.pt[0]),y=sy(r.pt[1]);if(x<-20||y<-20||x>W+20||y>H+20)continue;pin(x+5*zs,y,(6+Math.sqrt(r.mega.reduce((a,m)=>a+m[0],0)/1e8)*1.8)*zs,'#1e9e3e')}
  if(sel){const x=sx(sel.pt[0]),y=sy(sel.pt[1])-8;ctx.font='700 15px '+getComputedStyle(document.body).fontFamily;ctx.textAlign='center';ctx.lineWidth=4;ctx.strokeStyle=C.bg;ctx.strokeText(sel.name,x,y);ctx.fillStyle=C.ink;ctx.fillText(sel.name,x,y)}
 }
 let allP;
@@ -438,7 +447,7 @@ function controls(){
 }
 function legend(){
  const lp=['LPC','CPC','BQ','NDP','GPC'];
- $('#legend').innerHTML=`<b style="font-size:13px;display:block;margin:4px 0">${opts.mc==='tot'?(opts.dep?'Contract $ per riding':'Federal $ per riding'):opts.mc==='pc'?(opts.dep?'Contract $ per person':'Federal $ per person'):'Change in contract $ vs the year before'}</b>`+lp.map(p=>{const c=pcol(p);return `<div class="row"><i style="background:linear-gradient(90deg,${mix(C.clay,c,.12)},${mix(C.clay,c,1)})"></i>${esc(D.parties[p].name)}</div>`}).join('')+`<div class="row" style="color:var(--mute)">less → more</div>${opts.h?'<div class="row"><span class="hatch"></span>Close race, stripes in the two leading parties</div>':''}${opts.b?'<div class="row"><span style="width:12px;height:12px;border-radius:50%;background:#f2b705;display:inline-block"></span>Budget commitment</div>':''}${opts.m?'<div class="row"><span style="width:12px;height:12px;border-radius:50%;background:#7a1fa2;display:inline-block"></span>Megacontract</div>':''}`}
+ $('#legend').innerHTML=`<b style="font-size:13px;display:block;margin:4px 0">${opts.mc==='tot'?(opts.dep?'Contract $ per riding':'Federal $ per riding'):opts.mc==='pc'?(opts.dep?'Contract $ per person':'Federal $ per person'):'Change in contract $ vs the year before'}</b>`+lp.map(p=>{const c=pcol(p);return `<div class="row"><i style="background:linear-gradient(90deg,${mix(C.clay,c,.12)},${mix(C.clay,c,1)})"></i>${esc(D.parties[p].name)}</div>`}).join('')+`<div class="row" style="color:var(--mute)">less → more</div>${opts.h?'<div class="row"><span class="hatch"></span>Close race, stripes in the two leading parties</div>':''}${opts.b?'<div class="row"><span class="lpin" style="--c:#ff1f1f"><b style="transform:rotate(45deg)">$</b></span>Budget commitment</div>':''}${opts.m?'<div class="row"><span class="lpin" style="--c:#1e9e3e"><b style="transform:rotate(45deg)">$</b></span>Megacontract</div>':''}`}
 function stories(){
  const P=D.parties,pc=r=>`--pc:${(P[r.rp]||P.IND)[C.dark?'dark':'light']}`;
 
@@ -447,7 +456,7 @@ function stories(){
  const cl=[...R].sort((a,b)=>a.mv-b.mv).slice(0,10);
  $('#close').innerHTML=cl.map(r=>`<button data-id="${r.id}" style="${pc(r)}"><span class="nm">${esc(r.name)}</span><span class="v">${r.mv.toLocaleString()} vote${r.mv===1?'':'s'}</span><span class="b" style="width:${Math.max(3,r.mv/cl[9].mv*100)}%"></span></button>`).join('');
  const mg=R.flatMap(r=>r.mega.map(m=>[r,m])).sort((a,b)=>b[1][0]-a[1][0]).slice(0,10);const mm=mg[0]?mg[0][1][0]:1;
- $('#mega').innerHTML=mg.map(([r,m])=>`<button data-id="${r.id}" style="--pc:#7a1fa2"><span class="nm">${esc(m[1])}, ${esc(r.name)}</span><span class="v">${money(m[0])}</span><span class="b" style="width:${m[0]/mm*100}%"></span></button>`).join('')||'<p>None in this window.</p>';
+ $('#mega').innerHTML=mg.map(([r,m])=>`<button data-id="${r.id}" style="--pc:#1e9e3e"><span class="nm">${esc(m[1])}, ${esc(r.name)}</span><span class="v">${money(m[0])}</span><span class="b" style="width:${m[0]/mm*100}%"></span></button>`).join('')||'<p>None in this window.</p>';
  $$('.bars').forEach(b=>b.onclick=e=>{const t=e.target.closest('button');if(t){select(byId[t.dataset.id]);box.scrollIntoView({behavior:'smooth',block:'center'})}});
  // headline: close seats against the rest
  const cs=R.filter(r=>r.close),os=R.filter(r=>!r.close),pp=a=>a.reduce((s,r)=>s+r.g+r.c,0)/a.length;
