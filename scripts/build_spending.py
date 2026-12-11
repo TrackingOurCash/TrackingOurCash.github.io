@@ -194,6 +194,20 @@ def write_ledger(rows):
             w.writerow(r)
     tmp.replace(LEDGER)
     print(f"ledger: {len(out):,} agreements since the election ({gone:,} no longer in the source, kept)", file=sys.stderr)
+    return out
+
+
+def fresh_grants(ledger, limit=60, days=3):
+    """Newly published grants, for the "Newly published" list: placed, unflagged records that first appeared in the
+    open-data file on one of the last few refresh days, newest first, then largest. The ledger's first day is skipped:
+    on that day every record was new to the ledger, not newly published."""
+    first_day = min((r["first_seen"] for r in ledger), default="")
+    recent = sorted({r["first_seen"] for r in ledger if r["first_seen"] != first_day}, reverse=True)[:days]
+    rows = [r for r in ledger if r["first_seen"] in recent and str(r["in_source"]) == "1" and r["riding"] and not r["flag"]]
+    rows.sort(key=lambda r: (r["first_seen"], float(r["value"])), reverse=True)
+    return [{"seen": r["first_seen"], "start": r["start"], "v": round(float(r["value"])), "who": r["recipient"][:80], "dept": r["dept"][:60],
+             "prog": r["program"][:80], "title": (r["title"] or "")[:120], "city": r["city"], "prov": r["prov"], "riding": r["riding"],
+             "org": r["org"], "ref": r["ref"]} for r in rows[:limit]]
 
 
 def shift_back(start, end):
@@ -207,9 +221,9 @@ def shift_back(start, end):
 
 def timeline_windows(placed, cutoff, ridings):
     """The federal page's Timeline menu: per period, per riding totals for the period and its comparison cycle,
-    department matrices, and the largest and latest grants. Periods that run to "now" stop at the last fully reported
-    quarter (cutoff), because departments report a quarter or more late; a period that starts after the cutoff runs to
-    today and is marked early."""
+    department matrices, and the largest and latest grants. Periods that run to "now" run to today, so a grant shows
+    up as soon as it is published; because departments report a quarter or more late, any period that reaches past the
+    last fully reported quarter (cutoff) is marked early, and the page says so."""
     docs = sorted(json.load(open(OUT / "budget_items.json"))["documents"], key=lambda d: d["date"]) if (OUT / "budget_items.json").exists() else []
     budgets = [d for d in docs if d["name"].startswith("Budget")]
     today = date.today()
@@ -225,8 +239,8 @@ def timeline_windows(placed, cutoff, ridings):
             defs.append(("prev", f"{short(prev)} ({ps:%B %Y}) to now", ps, None, f"since {short(prev)}"))
     out = {}
     for key, label, start, end, since in defs:
-        early = cutoff < start
-        end = today if early else min(end or cutoff, cutoff)
+        end = end or today
+        early = end > cutoff
         b0, b1 = shift_back(start, end)
         years = ((end - start).days + 1) / 365.25
         agg = defaultdict(lambda: [0.0] * 8)  # after adj, total, formula, n, adj_n; before adj, total, formula
@@ -258,8 +272,8 @@ def timeline_windows(placed, cutoff, ridings):
             "ridings": {n: [round(x) for x in agg[n]] for n in ridings},
             "dept": {dp: {n: round(v) for n, v in m.items()} for dp, m in dept_a.items()},
             "deptBefore": {dp: {n: round(v) for n, v in m.items()} for dp, m in dept_b.items()},
-            "top": {n: [g(*t) for t in sorted(grants[n], key=lambda t: -t[0])[:6]] for n in ridings if grants[n]} if key != "carney" else None,
-            "latest": {n: [g(*t) for t in sorted(grants[n], key=lambda t: (t[1]["start"], t[0]), reverse=True)[:6]] for n in ridings if grants[n]} if key != "carney" else None,
+            "top": {n: [g(*t) for t in sorted(grants[n], key=lambda t: -t[0])[:6]] for n in ridings if grants[n]},
+            "latest": {n: [g(*t) for t in sorted(grants[n], key=lambda t: (t[1]["start"], t[0]), reverse=True)[:6]] for n in ridings if grants[n]},
         }
     return out
 
@@ -583,14 +597,14 @@ def main():
         for rec in sorted(unmapped, key=lambda r: -r["value"]):
             w.writerow([round(rec["value"]), rec["legal"], rec["rtype"], rec["city"], rec["prov"], rec["dept"], rec["program"], rec["start"]])
 
-    write_ledger(since_election)
+    fresh = fresh_grants(write_ledger(since_election))
     timelines = timeline_windows(placed, cutoff, ridings)
 
     dept_matrix = {d: {n: round(v) for n, v in m.items()} for d, m in dept_totals.items()}
     dept_matrix_before = {d: {n: round(v) for n, v in m.items()} for d, m in dept_before.items()}
     json.dump({"meta": meta, "groups": groups, "ridings": out, "dept_by_riding": dept_matrix,
                "dept_by_riding_before": dept_matrix_before, "recipients": recipient_table(per, lambda g: g["recipient"][:80]),
-               "timelines": timelines},
+               "timelines": timelines, "fresh": fresh},
               open(OUT / "riding_spending.json", "w"), ensure_ascii=False)
     print(json.dumps({"meta": {k: v for k, v in meta.items() if k != "departments"}, "groups": groups}, indent=1, ensure_ascii=False))
 

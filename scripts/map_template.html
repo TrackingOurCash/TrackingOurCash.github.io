@@ -289,6 +289,12 @@ tbody tr.sel td { border-bottom-color: var(--focus); }
     <div class="card" id="panel"><p class="muted">Hover a riding for a summary. Click it for the MP, the 2025 result and its largest grants.</p></div>
   </div>
 
+  <div class="card" id="freshCard" hidden style="margin-top:16px">
+    <h2 style="margin-top:0">Newly published</h2>
+    <p class="small muted" id="freshNote"></p>
+    <ul class="grants" id="freshList"></ul>
+  </div>
+
   <div class="card" id="seatsCard" hidden>
     <details id="seats">
       <summary><span class="pm" aria-hidden="true"></span> <h2 id="seatsTitle" style="display:inline;margin:0"></h2></summary>
@@ -1523,7 +1529,7 @@ const DEPT0 = {dept: D.dept, deptBefore: D.deptBefore, ct: CT ? CT.dept : null};
 const WIN0 = Object.assign({}, WIN);
 function applyTimeline(key) {
   const w = TL && TL[key];
-  if (!w || key === "carney") {
+  if (!w) {
     WIN = Object.assign({}, WIN0, w ? {start: w.start, end: w.end} : {});
     for (const [n, r] of Object.entries(R)) Object.assign(r, ORIG[n]);
     D.dept = DEPT0.dept; D.deptBefore = DEPT0.deptBefore;
@@ -1539,9 +1545,10 @@ function applyTimeline(key) {
     }
     D.dept = w.dept; D.deptBefore = w.deptBefore;
     if (CT) {
-      const cw = (CTL && CTL[key]) || {ridings: {}, dept: {}};
-      for (const [n, c] of Object.entries(CT.ridings)) { const a = cw.ridings[n] || [0, 0, 0, 0, 0]; Object.assign(c, {after_adj: a[0], after_total: a[1], after_n: a[2], before_adj: a[3], before_total: a[4]}); }
-      CT.dept = cw.dept;
+      const cw = CTL && CTL[key];
+      if (cw) { for (const [n, c] of Object.entries(CT.ridings)) { const a = cw.ridings[n] || [0, 0, 0, 0, 0]; Object.assign(c, {after_adj: a[0], after_total: a[1], after_n: a[2], before_adj: a[3], before_total: a[4]}); }
+                CT.dept = cw.dept; }
+      else { for (const [n, c] of Object.entries(CT.ridings)) Object.assign(c, CORIG[n]); CT.dept = DEPT0.ct; }
     }
   }
   YEARS = WIN.years;
@@ -1587,4 +1594,18 @@ document.getElementById("chgBtn").title = "How much more or less money than in t
 render();
 // A #r= riding link opens its panel only now: the panel uses charts and constants defined further up the script.
 openFromHash();
+// ---- Newly published: grants that first appeared in the government's file on the last few refreshes ----
+if (D.fresh && D.fresh.length) {
+  const e = v => String(v ?? "").replace(/[&<>"']/g, c => ({"&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;"}[c]));
+  const days = [...new Set(D.fresh.map(f => f.seen))];
+  document.getElementById("freshNote").textContent = `Grants that appeared in the federal open-data file on ${days.join(", ")}, newest first. The site checks the file every hour; the date in grey is when each agreement starts, which can be months earlier.`;
+  document.getElementById("freshList").innerHTML = D.fresh.map(f => { const r = R[f.riding] || {}; const u = recordUrl(f);
+    return `<li><b>${fmt$(f.v)}</b> ${u ? `<a href="${e(u)}" target="_blank" rel="noopener">${e(f.who)}</a>` : e(f.who)} <span class="tag">published ${e(f.seen)}</span><br>
+      <span class="muted">${e(f.prog)}${f.title && !/^\d+$/.test(f.title) ? " · " + e(f.title) : ""} · ${e(f.dept)} · starts ${e(f.start)}${f.city ? " · " + e(f.city) + ", " + e(f.prov) : ""}</span><br>
+      <a href="#" data-fresh="${e(f.riding)}">${e(r.name || f.riding)}</a>${r.rep ? ` · ${e(r.rep)} ${pill(r.rep_party)}` : ""}${r.close ? ' <span class="tag">close</span>' : ""}</li>`; }).join("");
+  document.getElementById("freshList").onclick = ev => { const a = ev.target.closest("[data-fresh]"); if (!a) return; ev.preventDefault(); select(a.dataset.fresh); document.getElementById("panel").scrollIntoView({behavior: "smooth", block: "center"}); };
+  document.getElementById("freshCard").hidden = false;
+}
+// Open on the default period running to today, so grants appear as soon as they are published.
+if (TL && TL.carney) applyTimeline("carney");
 </script>
