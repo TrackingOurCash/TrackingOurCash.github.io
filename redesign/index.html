@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>TrackingOurCash redesign preview</title>
-<meta name="claude:search" content="A design preview of a Canadian federal spending map site. A sculpted clay-style relief map of all federal ridings, coloured by party and shaded by dollars per person, pans and zooms to any riding you click. Three looks can be switched (magazine, broadsheet newspaper, clay studio) and page sections can be dragged into a new order.">
+<meta name="claude:search" content="A design preview of a Canadian federal spending map site. A sculpted clay-style relief map of all federal ridings, coloured by party and shaded by federal dollars received, pans and zooms to any riding you click. Three looks can be switched (magazine, broadsheet newspaper, clay studio) and page sections can be dragged into a new order.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Inter:wght@400;500;600;700&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Nunito:wght@400;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
 <style>
@@ -241,8 +241,8 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
     <p class="note">Grants by month since the election. Pale months are still filling in.</p></section>
    <section class="sec" data-sec="departments"><h3>Departments</h3><select class="dep" id="dep" aria-label="Department"></select><p class="note" id="depnote">All departments.</p></section>
    <section class="sec" data-sec="colour"><h3>Map colour</h3>
-    <label class="opt"><input type="radio" name="mc" value="pc" checked> Depth = $ per person</label>
-    <label class="opt"><input type="radio" name="mc" value="tot"> Depth = total $ per riding</label>
+    <label class="opt"><input type="radio" name="mc" value="tot" checked> Depth = total $ per riding</label>
+    <label class="opt"><input type="radio" name="mc" value="pc"> Depth = $ per person</label>
     <label class="opt"><input type="radio" name="mc" value="chg"> Depth = change per cycle</label></section>
    <section class="sec" data-sec="layers"><h3>Show on the map</h3>
     <label class="tog">Grants <input type="checkbox" id="lg" checked></label>
@@ -258,11 +258,10 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
    <div class="fchips" id="lf" role="group" aria-label="Filter latest spending"><button class="chip" aria-pressed="true" data-f="all">All</button><button class="chip" aria-pressed="false" data-f="g">Grants</button><button class="chip" aria-pressed="false" data-f="c">Contracts</button><button class="chip" aria-pressed="false" data-f="big">$1M and up</button><button class="chip" aria-pressed="false" data-f="close">Close ridings</button></div>
    <div class="feed" id="feed"></div><button class="more" id="lmore">Show more</button></section>
   <section class="sec" data-sec="money"><h3>Money per riding</h3><div class="bars" id="money"></div></section>
-  <section class="sec" data-sec="top"><h3>Most money per person</h3><div class="bars" id="top"></div></section>
   <section class="sec" data-sec="close"><h3>The closest seats</h3><div class="bars" id="close"></div></section>
   <section class="sec" data-sec="mega"><h3>Megacontracts</h3><div class="bars" id="mega"></div></section>
   <section class="sec" data-sec="about"><h3>How to read this map</h3><div class="about">
-   <p>Each riding is shown in the colour of its MP's party. The deeper the colour, the more federal money the recipients in that riding received per person. Striped pieces were won by a narrow margin; the stripes show the two leading parties.</p>
+   <p>Each riding is shown in the colour of its MP's party. The deeper the colour, the more federal money the recipients in that riding received in total (switch to per person under Map colour). Striped pieces were won by a narrow margin; the stripes show the two leading parties.</p>
    <p>Money is placed at the recipient's published address, which is not always where it is spent. National head offices, other governments and treaty settlements are left out.</p>
    <p>Relief is real terrain, exaggerated so the Rockies, the Shield and the Appalachians read at a glance. Click any riding to fly to it; drag, pinch or scroll to move around.</p>
    <p>This preview uses a November 2026 snapshot of the site's data. Latest spending runs to mid-November there. Timeline choices other than the default are shown for layout only, and departments filter contracts only.</p>
@@ -285,7 +284,7 @@ $('#nav').addEventListener('click',e=>{if(e.target.closest('a')){e.preventDefaul
 
 /* ---------- directions and layout ---------- */
 const root=document.documentElement;
-const DEF={dir:'mag',cp:'right',upper:[],side:['timeline','departments','colour','layers'],lower:['latest','money','top','close','mega','about']};
+const DEF={dir:'mag',cp:'right',upper:[],side:['timeline','departments','colour','layers'],lower:['latest','money','close','mega','about']};
 let L=Object.assign({},DEF,store.get('toc-layout',{}));
 function applyLayout(){
  root.dataset.dir=L.dir;$$('#dirs button').forEach(b=>b.setAttribute('aria-pressed',b.dataset.d===L.dir));
@@ -293,7 +292,7 @@ function applyLayout(){
  $$('[data-cp]').forEach(b=>b.setAttribute('aria-pressed',b.dataset.cp===L.cp));
  const all={};$$('.sec[data-sec]').forEach(s=>all[s.dataset.sec]=s);
  const seen=new Set();
- for(const [box,ids] of [['#upper',L.upper||[]],['#side',L.side],['#lower',L.lower]])for(const id of ids)if(all[id]&&!seen.has(id)){$(box).appendChild(all[id]);seen.add(id)}
+ for(const [box,ids] of [['#upper',L.upper||[]],['#side',L.side],['#lower',L.lower]])for(const id of ids)if(all[id]&&!seen.has(id)&&id!=='top'){$(box).appendChild(all[id]);seen.add(id)}
  for(const id in all)if(!seen.has(id)){if(id==='money'&&seen.has('layers')){all.layers.before(all.money);continue}if(id==='latest'){$('#lower').prepend(all.latest);continue}(DEF.side.includes(id)?$('#side'):$('#lower')).appendChild(all[id])}
  requestAnimationFrame(()=>{theme();resize()});
 }
@@ -319,7 +318,7 @@ $('#copy').onclick=async()=>{saveLayout();const t=`Direction: ${{mag:'A Magazine
 const cv=$('#cv'),ctx=cv.getContext('2d'),box=$('#mapbox');
 const mobile=()=>innerWidth<=760;
 let D,R=[],byId={},land,other,lakes,urban,relief,grain,W=0,H=0,dpr=1,view={x:0,y:0,k:1},fitK=1,sel=null,hov=null,anim=null,moving=false;
-const opts={mc:'pc',dep:'',g:true,c:true,m:true,b:true,h:true};
+const opts={mc:'tot',dep:'',g:true,c:true,m:true,b:true,h:true};
 function dec(geo){const p=new Path2D();for(const poly of geo)for(const r of poly){let x=0,y=0;for(let i=0;i<r.length;i+=2){x+=r[i];y+=r[i+1];i?p.lineTo(x/10,y/10):p.moveTo(x/10,y/10)}p.closePath()}return p}
 const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
 const css=v=>{probe.style.color=`var(${v})`;return getComputedStyle(probe).color};
@@ -385,7 +384,7 @@ function fly(x,y,k,ms=1200){
  const step=n=>{const t=Math.min(1,(n-t0)/ms),e=ease(t);view.x=a.x+(x-a.x)*e;view.y=a.y+(y-a.y)*e;view.k=Math.exp(Math.log(a.k)+(Math.log(k)-Math.log(a.k))*e-hop*Math.sin(Math.PI*e));draw();if(t<1)anim=requestAnimationFrame(step);else{moving=false;need()}};anim=requestAnimationFrame(step)}
 function flyTo(r){const b=r.bb,bw=b[2]-b[0],bh=b[3]-b[1];const usableH=mobile()?H*.5:H,usableW=mobile()?W:W-360;let k=Math.min(usableW/(bw*1.7),usableH/(bh*1.7));k=Math.max(fitK*1.2,Math.min(k,320));let cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;if(mobile())cy+=H*.22/k;else cx+=170/k;fly(cx,cy,k)}
 function select(r,go=true){sel=r;need();if(!r){$('#card').classList.remove('on');return}showCard(r);if(go)flyTo(r)}
-function rank(r){const s=[...R].sort((a,b)=>(b.g+b.c)/b.pop-(a.g+a.c)/a.pop);return s.indexOf(r)+1}
+function rank(r){const s=[...R].sort((a,b)=>(b.g+b.c)-(a.g+a.c));return s.indexOf(r)+1}
 function showCard(r){
  const P=D.parties,pn=p=>(P[p]||{name:p}).name,pc=p=>`--pc:${(P[p]||P.IND)[C.dark?'dark':'light']}`;
  const sh=Object.entries(r.sh).sort((a,b)=>b[1]-a[1]);
@@ -394,7 +393,7 @@ function showCard(r){
  <div><span class="pty" style="${pc(r.rp)}">${esc(r.rep)}</span>, ${esc(pn(r.rp))}${r.close?'<span class="badge">Close race</span>':''}</div>
  <div class="shares">${sh.map(([p,v])=>`<i style="width:${v}%;background:${(P[p]||P.IND)[C.dark?'dark':'light']}" title="${esc(pn(p))} ${v}%"></i>`).join('')}</div>
  <div style="font-size:14px;color:var(--mute)">${esc(pn(r.won))} won by ${r.mv.toLocaleString()} vote${r.mv===1?'':'s'} (${(+r.mp).toFixed(1)} pts) over ${esc(pn(r.ru))}${r.rp!==r.won?`; the seat is now held by the ${esc(pn(r.rp))}`:''}.</div>
- <dl class="kv"><dt>Grants since the election</dt><dd>${money(r.g)}</dd><dt>Contracts since the election</dt><dd>${money(r.c)}</dd><dt>Per person</dt><dd>${money(tot/r.pop)}</dd><dt>Rank of 343</dt><dd>${rank(r)}</dd></dl>
+ <dl class="kv"><dt>Grants since the election</dt><dd>${money(r.g)}</dd><dt>Contracts since the election</dt><dd>${money(r.c)}</dd><dt>Total</dt><dd>${money(tot)}</dd><dt>Rank of 343</dt><dd>${rank(r)}</dd></dl>
  ${r.cd.length?`<h3>Top contracting departments</h3><ul>${r.cd.map(d=>`<li>${esc(d[0])}, ${money(d[1])}</li>`).join('')}</ul>`:''}
  ${r.mega.length?`<h3>Megacontracts</h3><ul>${r.mega.map(m=>`<li>${money(m[0])}, ${esc(m[1])} (${esc(m[2])})</li>`).join('')}</ul>`:''}
  ${r.bud.length?`<h3>Budget commitments naming this riding</h3><ul>${r.bud.map(b=>`<li><a href="${esc(b[3])}">${esc(b[1])}</a>: $${b[0]}M. ${esc(b[2].split('(')[0])}</li>`).join('')}</ul>`:''}`;
@@ -441,8 +440,7 @@ function legend(){
  $('#legend').innerHTML=`<b style="font-size:13px;display:block;margin:4px 0">${opts.mc==='tot'?(opts.dep?'Contract $ per riding':'Federal $ per riding'):opts.mc==='pc'?(opts.dep?'Contract $ per person':'Federal $ per person'):'Change in contract $ vs the year before'}</b>`+lp.map(p=>{const c=pcol(p);return `<div class="row"><i style="background:linear-gradient(90deg,${mix(C.clay,c,.12)},${mix(C.clay,c,1)})"></i>${esc(D.parties[p].name)}</div>`}).join('')+`<div class="row" style="color:var(--mute)">less → more</div>${opts.h?'<div class="row"><span class="hatch"></span>Close race, stripes in the two leading parties</div>':''}${opts.b?'<div class="row"><span style="width:12px;height:12px;border-radius:50%;background:#f2b705;display:inline-block"></span>Budget commitment</div>':''}${opts.m?'<div class="row"><span style="width:12px;height:12px;border-radius:50%;background:#7a1fa2;display:inline-block"></span>Megacontract</div>':''}`}
 function stories(){
  const P=D.parties,pc=r=>`--pc:${(P[r.rp]||P.IND)[C.dark?'dark':'light']}`;
- const per=[...R].map(r=>[r,(r.g+r.c)/r.pop]).sort((a,b)=>b[1]-a[1]).slice(0,10);const mx=per[0][1];
- $('#top').innerHTML=per.map(([r,v])=>`<button data-id="${r.id}" style="${pc(r)}"><span class="nm">${esc(r.name)}</span><span class="v">${money(v)}</span><span class="b" style="width:${v/mx*100}%"></span></button>`).join('');
+
  const tt=[...R].map(r=>[r,r.g+r.c]).sort((a,b)=>b[1]-a[1]).slice(0,10);const tm=tt[0][1];
  $('#money').innerHTML=tt.map(([r,v])=>`<button data-id="${r.id}" style="${pc(r)}"><span class="nm">${esc(r.name)}</span><span class="v">${money(v)}</span><span class="b" style="width:${v/tm*100}%"></span></button>`).join('');
  const cl=[...R].sort((a,b)=>a.mv-b.mv).slice(0,10);
@@ -451,9 +449,9 @@ function stories(){
  $('#mega').innerHTML=mg.map(([r,m])=>`<button data-id="${r.id}" style="--pc:#7a1fa2"><span class="nm">${esc(m[1])}, ${esc(r.name)}</span><span class="v">${money(m[0])}</span><span class="b" style="width:${m[0]/mm*100}%"></span></button>`).join('')||'<p>None in this window.</p>';
  $$('.bars').forEach(b=>b.onclick=e=>{const t=e.target.closest('button');if(t){select(byId[t.dataset.id]);box.scrollIntoView({behavior:'smooth',block:'center'})}});
  // headline: close seats against the rest
- const cs=R.filter(r=>r.close),os=R.filter(r=>!r.close),pp=a=>a.reduce((s,r)=>s+r.g+r.c,0)/a.reduce((s,r)=>s+r.pop,0);
+ const cs=R.filter(r=>r.close),os=R.filter(r=>!r.close),pp=a=>a.reduce((s,r)=>s+r.g+r.c,0)/a.length;
  const a=pp(cs),b=pp(os),tot=R.reduce((s,r)=>s+r.g+r.c,0);
- $('#hl').textContent=a>b?`Close ridings drew ${money(a)} a person in federal money, safe seats ${money(b)}`:`Safe seats drew ${money(b)} a person in federal money, close ridings ${money(a)}`;
+ $('#hl').textContent=a>b?`Close ridings drew ${money(a)} each in federal money on average, safe seats ${money(b)}`:`Safe seats drew ${money(b)} each in federal money on average, close ridings ${money(a)}`;
  $('#deck').textContent=`Since the April 28, 2025 election, ${money(tot)} in federal grants and contracts has gone to recipients in Canada's 343 ridings. ${cs.length} seats were won by a narrow margin. Click any riding on the map to see who holds it and what it received.`;
  $('#figs').innerHTML=`<div><b>${money(tot)}</b><span>grants and contracts placed</span></div><div><b>${cs.length}</b><span>close ridings</span></div><div><b>${R.filter(r=>r.mega.length).length}</b><span>ridings with megacontracts</span></div>`;
 }
