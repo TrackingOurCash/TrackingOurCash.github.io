@@ -469,11 +469,11 @@ function stories(){
 /* ---------- latest spending ---------- */
 let lf='all',lshow=innerWidth<=760?4:8;
 const fdate=d=>new Date(d+'T12:00:00').toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric'});
-function postText(x,r){
- const amt='$'+x.v.toLocaleString('fr-CA').replace(/\s/g,' ');
- const what=x.k==='g'?`${x.prog||x.what} grant`:`${x.what} contract`;
- const t=`${x.dept}, ${r.rep}, ${x.who} ${what}, ${[x.city,x.prov].filter(Boolean).join(', ')}, ${amt}, #TrackingOurCash ${r.rp} riding: ${r.name} (${r.rep})${r.close?`, won by ${r.mv.toLocaleString()} vote${r.mv===1?'':'s'}`:''}`;
- return x.url&&t.length<250?t+' '+x.url:t}
+function postText(x,r){ // same layout as the live site: minister, department and MP tagged, then the grant, then the riding
+ const X=D.x||{mps:{},depts:{},ministers:{}},tag=(h,n)=>h?'@'+h:n,mn=X.ministers[x.dept],mr=mn&&byId[mn];
+ const who=[mr?tag(X.mps[mn],mr.rep):null,tag(X.depts[x.dept],x.dept),tag(X.mps[r.id],r.rep)].filter((v,i,a)=>v&&a.indexOf(v)===i);
+ const t=`.${who.join(', ')}, ${x.who} ${x.k==='g'?(x.prog||x.what)+' grant':x.what+' contract'}, ${x.city||''}, $${x.v.toLocaleString('en-CA')}, ${x.prov||''}, #TrackingOurCash ${r.rp} riding ${r.name} ${tag(X.mps[r.id],r.rep)}`;
+ return x.url?t+' '+x.url:t}
 function feed(){
  const P=D.parties;let L2=D.latest.filter(x=>byId[x.rid]);
  if(lf==='g'||lf==='c')L2=L2.filter(x=>x.k===lf);if(lf==='big')L2=L2.filter(x=>x.v>=1e6);if(lf==='close')L2=L2.filter(x=>byId[x.rid].close);

@@ -63,8 +63,9 @@ jobs:
           git config user.name "github-actions[bot]"
           git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
           git add data/ledger
+          [[ -f data/x_handles.json ]] && git add data/x_handles.json
           if git diff --cached --quiet; then echo "Ledger unchanged"; exit 0; fi
-          git commit -m "Grants ledger: refresh of $(date -u +%Y-%m-%d)"
+          git commit -m "Grants ledger and X handles: refresh of $(date -u +%Y-%m-%d)"
           for i in 1 2 3; do git pull --rebase -q origin "${GITHUB_REF_NAME}" && git push -q origin "HEAD:${GITHUB_REF_NAME}" && exit 0; sleep 10; done
           echo "::warning::Could not push the ledger; it will be committed on the next run"
       - name: Stage the site

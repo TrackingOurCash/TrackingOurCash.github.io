@@ -197,7 +197,7 @@ def federal():
     config["legislatureInGrid"] = True  # the federal inset grid has room for it
     payload = {"config": config, "meta": m, "groups": sp["groups"], "ridings": ridings, "dept": sp["dept_by_riding"], "budget": budget,
                "legislature": legislature_for("Canada"),
-               "deptBefore": sp["dept_by_riding_before"], "recipients": sp.get("recipients", []), "contracts": contracts_payload, "timelines": sp.get("timelines"), "fresh": sp.get("fresh") or [], "geo": json.load(open(DATA / "ridings_geo.json")), "land": land_for(config["insets"]),
+               "deptBefore": sp["dept_by_riding_before"], "recipients": sp.get("recipients", []), "contracts": contracts_payload, "timelines": sp.get("timelines"), "fresh": sp.get("fresh") or [], "x": json.load(open(DATA / "x_handles.json")) if (DATA / "x_handles.json").exists() else None, "geo": json.load(open(DATA / "ridings_geo.json")), "land": land_for(config["insets"]),
                "geoFine": json.load(open(DATA / "ridings_geo_fine.json")) if (DATA / "ridings_geo_fine.json").exists() else {"features": []}}
     return payload, sp["ridings"]
 

@@ -87,6 +87,7 @@ else
 fi
 mkdir -p data/raw/contracts
 [[ -s data/raw/contracts/contracts.csv ]] || fetch "https://open.canada.ca/data/dataset/d8f85d91-7dec-4fd1-8055-483b77225d8b/resource/fac950c0-00d5-4ec1-a4d3-9cbebf98a305/download/contracts.csv" data/raw/contracts/contracts.csv 100000000 || true
+python3 scripts/x_handles.py || warn "x handles: refresh failed; using the committed copy"
 python3 scripts/contracts.py || warn "contracts layer: rebuild failed; using the committed copy"
 (cd scripts && python3 budget.py) || warn "budget places: rebuild failed; using the committed copy"
 # Budget estimate by riding (data/budget_measures.json) and the by-election ridings page (data/byelections.json).

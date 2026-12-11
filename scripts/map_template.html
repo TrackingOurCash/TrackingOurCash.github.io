@@ -1602,8 +1602,21 @@ if (D.fresh && D.fresh.length) {
   document.getElementById("freshList").innerHTML = D.fresh.map(f => { const r = R[f.riding] || {}; const u = recordUrl(f);
     return `<li><b>${fmt$(f.v)}</b> ${u ? `<a href="${e(u)}" target="_blank" rel="noopener">${e(f.who)}</a>` : e(f.who)} <span class="tag">published ${e(f.seen)}</span><br>
       <span class="muted">${e(f.prog)}${f.title && !/^\d+$/.test(f.title) ? " · " + e(f.title) : ""} · ${e(f.dept)} · starts ${e(f.start)}${f.city ? " · " + e(f.city) + ", " + e(f.prov) : ""}</span><br>
-      <a href="#" data-fresh="${e(f.riding)}">${e(r.name || f.riding)}</a>${r.rep ? ` · ${e(r.rep)} ${pill(r.rep_party)}` : ""}${r.close ? ' <span class="tag">close</span>' : ""}</li>`; }).join("");
-  document.getElementById("freshList").onclick = ev => { const a = ev.target.closest("[data-fresh]"); if (!a) return; ev.preventDefault(); select(a.dataset.fresh); document.getElementById("panel").scrollIntoView({behavior: "smooth", block: "center"}); };
+      <a href="#" data-fresh="${e(f.riding)}">${e(r.name || f.riding)}</a>${r.rep ? ` · ${e(r.rep)} ${pill(r.rep_party)}` : ""}${r.close ? ' <span class="tag">close</span>' : ""}
+      <button type="button" class="linkbtn" data-post="${D.fresh.indexOf(f)}">Copy as post</button></li>`; }).join("");
+  // The post follows the layout news accounts use: minister, department and MP tagged, then the grant, then the riding.
+  const X = D.x || {mps: {}, depts: {}, ministers: {}};
+  const tag = (handle, name) => handle ? "@" + handle : name;
+  const postText = f => {
+    const r = R[f.riding] || {}, mn = X.ministers[f.dept], mr = mn && R[mn];
+    const who = [mr ? tag(X.mps[mn], mr.rep) : null, tag(X.depts[f.dept], f.dept), r.rep ? tag(X.mps[f.riding], r.rep) : null].filter((v, i, a) => v && a.indexOf(v) === i);
+    const amt = "$" + Math.round(f.v).toLocaleString("en-CA");
+    return `.${who.join(", ")}, ${f.who} ${f.prog} grant, ${f.city}, ${amt}, ${f.prov}, #TrackingOurCash ${r.rep_party || ""} riding ${r.name || ""}${r.rep ? " " + tag(X.mps[f.riding], r.rep) : ""}${recordUrl(f) ? " " + recordUrl(f) : ""}`;
+  };
+  document.getElementById("freshList").onclick = async ev => {
+    const b = ev.target.closest("[data-post]");
+    if (b) { const t = postText(D.fresh[b.dataset.post]); try { await navigator.clipboard.writeText(t); b.textContent = "Copied"; } catch (err) { prompt("Copy this post:", t); } return; }
+    const a = ev.target.closest("[data-fresh]"); if (!a) return; ev.preventDefault(); select(a.dataset.fresh); document.getElementById("panel").scrollIntoView({behavior: "smooth", block: "center"}); };
   document.getElementById("freshCard").hidden = false;
 }
 // Open on the default period running to today, so grants appear as soon as they are published.

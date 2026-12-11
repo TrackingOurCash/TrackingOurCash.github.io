@@ -23,6 +23,9 @@ data/*/
 !data/budget_by_riding.json
 !data/budget_measures.json
 !data/byelections.json
+!data/dept_ministers.json
+!data/x_handles_overrides.json
+!data/x_handles.json
 !data/ledger/
 data/build_warnings.txt
 data/ledger_counts.json.tmp
