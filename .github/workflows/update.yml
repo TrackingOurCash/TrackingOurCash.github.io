@@ -72,8 +72,9 @@ jobs:
         if: success()
         run: |
           mkdir -p site
-          cp output/index.html output/budget.html output/byelections.html output/alberta.html output/bc.html output/saskatchewan.html output/manitoba.html output/nb.html output/pei.html output/ontario.html output/quebec.html output/ns.html output/nl.html output/yukon.html output/nwt.html output/nunavut.html output/international.html output/sources.html output/status.json site/
+          cp output/index.html output/details.html output/budget.html output/byelections.html output/alberta.html output/bc.html output/saskatchewan.html output/manitoba.html output/nb.html output/pei.html output/ontario.html output/quebec.html output/ns.html output/nl.html output/yukon.html output/nwt.html output/nunavut.html output/international.html output/sources.html output/status.json site/
           cp output/*.csv data/summary.json site/
+          for f in data.json relief.webp water.webp; do [[ -f output/$f ]] && cp output/$f site/ || true; done   # the Clay Studio home page's data and pictures
       - uses: actions/upload-pages-artifact@v3
         if: success()
         with:

@@ -1,10 +1,10 @@
 <!DOCTYPE html>
-<html lang="en" data-dir="mag">
+<html lang="en" data-dir="clay">
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
-<title>TrackingOurCash redesign preview</title>
-<meta name="claude:search" content="A design preview of a Canadian federal spending map site. A sculpted clay-style relief map of all federal ridings, coloured by party and shaded by federal dollars received, pans and zooms to any riding you click. Three looks can be switched (magazine, broadsheet newspaper, clay studio) and page sections can be dragged into a new order.">
+<title>TrackingOurCash: where federal money lands, riding by riding</title>
+<meta name="description" content="A clay relief map of all 343 federal ridings, coloured by party and shaded by the federal grants and contracts each received since the April 2025 election, with the latest spending, the closest seats, megacontracts, Budget 2026 by riding and how big the debt is.">
 <link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Fredoka:wght@500;600&family=Inter:wght@400;500;600;700&family=Libre+Caslon+Text:ital,wght@0,400;0,700;1,400&family=Nunito:wght@400;600;700;800&family=Source+Serif+4:opsz,wght@8..60,600;8..60,700&family=UnifrakturMaguntia&display=swap" rel="stylesheet">
 <style>
@@ -30,6 +30,12 @@ a{color:inherit}
 .pv button{background:none;border:0;color:#ddd;padding:8px 12px;border-radius:6px;cursor:pointer;min-height:36px}
 .pv button[aria-pressed=true]{background:#f4f4f4;color:#111}
 .pv .arr{margin-inline-start:auto;background:#f4f4f4;color:#111}
+.pv .edt{background:#f4f4f4;color:#111}
+.edbar{display:none;gap:8px;flex-wrap:wrap;align-items:center;padding:10px max(2vw,12px);background:#9be7c4;color:#111;font:500 14px/1.3 Inter,sans-serif;position:sticky;top:52px;z-index:39}
+.editing .edbar{display:flex}.edbar span{flex:1 1 220px}.edbar button{background:#111;color:#fff;border:0;border-radius:6px;padding:8px 12px;min-height:36px;cursor:pointer}
+.editing [contenteditable=true]{outline:1px dashed rgba(20,140,90,.55);outline-offset:2px;cursor:text}.editing [contenteditable=true]:hover{background:rgba(155,231,196,.18)}.editing [contenteditable=true]:focus{outline:2px solid #14a06a;background:rgba(155,231,196,.25)}.editing .edited{box-shadow:inset 3px 0 0 #14a06a}
+.editing [contenteditable=true]{resize:both;overflow:auto;min-width:60px;min-height:1.4em}
+.editing .about p:empty{display:block;min-height:1.4em}
 .pv .arr[aria-pressed=true]{background:#ffd43b}
 .arrbar{display:none;gap:8px;flex-wrap:wrap;align-items:center;padding:10px max(2vw,12px);background:#ffd43b;color:#111;font:500 14px/1.3 Inter,sans-serif;position:sticky;top:52px;z-index:39}
 .arranging .arrbar{display:flex}
@@ -78,6 +84,15 @@ a{color:inherit}
 .legend .hatch{width:22px;height:14px;border-radius:3px;background:repeating-linear-gradient(45deg,#d71920 0 4px,#1b4c9e 4px 8px)}
 .card{position:absolute;right:12px;top:68px;width:340px;max-height:calc(100% - 140px);overflow:auto;background:var(--bg);border:1px solid var(--rule);border-radius:var(--rad);padding:16px 16px 14px;box-shadow:0 10px 30px rgba(0,0,0,.18);display:none}
 .card.on{display:block}
+.rpanel .card p{font-size:15px}
+.mapcol{display:grid;gap:14px;min-width:0}
+.rpanel{position:relative;border:1px solid var(--rule);border-radius:var(--rad);padding:16px 18px;background:var(--bg);min-height:140px}
+.rpanel .rp0{margin:0;color:var(--mute)}.rpanel .rp0 p{margin:0 0 8px}.rpanel .rp0 p:last-child{margin:0}
+.rpanel:has(.card.on) .rp0{display:none}
+.rpanel .card{position:static;width:auto;max-height:none;overflow:visible;box-shadow:none;border:0;padding:0;background:none}
+.rpanel .card.on{display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:6px 30px;align-items:start}
+.rpanel .card .ch{grid-column:1/-1;max-width:640px}
+.rpanel .card .cs h3:first-child{margin-top:4px}
 .card h2{font:700 24px/1.1 var(--disp);margin:0 0 2px;letter-spacing:-.01em;padding-right:36px}
 .card .x{position:absolute;top:8px;right:8px;width:40px;height:40px;border:0;background:none;font-size:22px;cursor:pointer;border-radius:var(--rad)}
 .card .reg{color:var(--mute);font-size:14px;margin:0 0 10px}
@@ -105,7 +120,7 @@ a{color:inherit}
 select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);border-radius:var(--rad);background:var(--bg);font-size:16px}
 .spark{display:flex;align-items:flex-end;gap:2px;height:46px;margin:6px 0 4px}
 .spark i{flex:1;background:var(--ink);opacity:.75;border-radius:2px 2px 0 0;min-height:1px}
-.spark i.pale{opacity:.25}
+.spark i.pale{opacity:.25}.spark i.out{opacity:.08}.spark i{transition:opacity .25s}
 .lower{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:20px;padding-block:28px}
 .lower .sec{background:none;padding:0;border-top:2px solid var(--ink);padding-top:10px}
 .lower .sec h3{font-size:22px}
@@ -115,8 +130,10 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
 .bars .nm{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
 .bars .v{font-variant-numeric:tabular-nums;white-space:nowrap;font-weight:600}
 .bars .b{grid-column:1/-1;height:8px;border-radius:4px;background:var(--pc)}
-.about{columns:2 300px;column-gap:32px;font-size:15px}
-.about p{margin:0 0 10px;break-inside:avoid}
+[data-sec=about]{display:none!important}
+.about{display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:4px 28px;font-size:13px;line-height:1.45;color:var(--mute)}
+.about p{margin:0 0 8px}.about p:empty{display:none}
+[data-sec=about] h3{font-size:16px;margin-bottom:6px}
 .foot{border-top:1px solid var(--rule);padding-block:20px 40px;color:var(--mute);font-size:14px}
 .handle{display:none;position:absolute;top:8px;right:8px;gap:4px;z-index:2}
 .handle button{width:36px;height:36px;border:0;border-radius:6px;background:#111;color:#fff;cursor:pointer;font:600 16px/1 Inter,sans-serif}
@@ -154,8 +171,9 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
 .post .av{width:44px;height:44px;border-radius:50%;background:var(--acc);color:#fff;display:grid;place-items:center;font:800 22px/1 var(--disp)}
 .post .ph{display:flex;gap:8px;align-items:center;flex-wrap:wrap;color:var(--mute);font-size:14px}
 .post .ph b{color:var(--ink)}
-.post .pt{margin:4px 0 6px;line-height:1.45;overflow-wrap:anywhere}
+.post .pt{margin:4px 0 6px;line-height:1.45;overflow-wrap:anywhere;white-space:pre-line}
 .post .at{color:#1d6fd8}
+.post .cr{margin:0 2px}
 .post .acts{display:flex;gap:12px;align-items:center;flex-wrap:wrap;font-size:13px}
 .post .acts button{background:none;border:1px solid var(--rule);border-radius:var(--rad);padding:6px 10px;cursor:pointer;min-height:32px}
 .post .rid{border:0!important;padding:4px 0!important}
@@ -163,10 +181,10 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
 .scalebox{display:grid;grid-template-columns:minmax(0,1fr) 300px;gap:20px;align-items:start}
 .scv{position:relative;width:100%;aspect-ratio:16/10;min-height:320px;border-radius:var(--rad);overflow:hidden;background:var(--sea)}
 .scv canvas{position:absolute;inset:0;width:100%;height:100%}
-.scsteps{display:flex;flex-direction:column;gap:4px}
-.scsteps button{display:grid;grid-template-columns:auto 1fr;gap:2px 10px;text-align:left;border:1px solid var(--rule);background:none;border-radius:var(--rad);padding:8px 10px;cursor:pointer;min-height:44px}
+.scsteps{display:flex;flex-direction:column;gap:4px;overflow-y:auto;overscroll-behavior:contain;padding-right:4px}
+.scsteps button{flex:none;display:grid;grid-template-columns:auto 1fr;gap:2px 10px;align-items:baseline;text-align:left;border:1px solid var(--rule);background:none;border-radius:var(--rad);padding:10px 12px 11px;cursor:pointer;min-height:44px}
 .scsteps button b{font:700 16px/1.2 var(--disp);white-space:nowrap}
-.scsteps button span{font-size:13px;color:var(--mute);align-self:center}
+.scsteps button span{font-size:13px;line-height:1.35;color:var(--mute)}
 .scsteps button[aria-pressed=true]{background:var(--ink);color:var(--bg);border-color:var(--ink)}
 .scsteps button[aria-pressed=true] span{color:inherit;opacity:.8}
 .scsteps h4{margin:10px 0 2px;font:700 12px/1.2 var(--txt);text-transform:uppercase;letter-spacing:.06em;color:var(--mute)}
@@ -191,7 +209,7 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
 [data-dir=clay] .wcard,[data-dir=clay] .scsteps button{border:0;background:var(--clay);box-shadow:0 4px 0 rgba(120,60,30,.12)}
 [data-dir=clay] .scsteps button[aria-pressed=true]{background:var(--ink)}
 [data-dir=paper] .wcard{border:0;border-top:1px solid var(--ink);border-radius:0;padding-inline:0}
-@media (max-width:820px){.scalebox{grid-template-columns:minmax(0,1fr)}.scv{aspect-ratio:4/5}.scsteps{flex-direction:row;overflow-x:auto;padding-bottom:6px}.scsteps button{flex:none;grid-template-columns:auto}.scsteps button span{display:none}.scsteps h4{display:none}}
+@media (max-width:820px){.scalebox{grid-template-columns:minmax(0,1fr)}.scv{aspect-ratio:4/5}.scsteps{flex-direction:row;overflow-x:auto;padding-bottom:6px}.scsteps button{flex:none;grid-template-columns:auto}.scsteps button span{display:none}.scv{aspect-ratio:1/1}.scsteps h4{display:none}}
 .dchart{position:relative;width:100%;aspect-ratio:16/8;min-height:300px;border-radius:var(--rad);background:var(--panel);overflow:hidden}
 .dchart canvas{position:absolute;inset:0;width:100%;height:100%}
 .dleg{display:flex;gap:14px;flex-wrap:wrap;font-size:13px;margin-top:8px}
@@ -247,6 +265,26 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
  .lede p{font-size:16px}
 }
 @media(prefers-reduced-motion:reduce){*{transition:none!important}}
+
+/* one type scale for the whole page: section heads, body, controls, small print */
+:root{--fs-h:22px;--fs-b:15px;--fs-c:14px;--fs-s:13px}
+.sec h3,.lower .sec h3,[data-sec] h3,.wide h3{font-size:var(--fs-h)!important;line-height:1.15}
+.side .sec h3{font-size:18px!important}
+.lede p,.mast p,.rpanel .rp0,.rpanel .card p,.sec>.note,.lower .sec .note,.sccap,#dcap,.post,.item .who,.about,.wcard p{font-size:var(--fs-b)!important;line-height:1.5}
+.opt,.tog,select.dep,.chip,.bars,.scsteps button span,.item .rid,.post .ph,.kv,.card ul,.card .reg,.nav a,.srch{font-size:var(--fs-c)!important}
+.side .sec .note,.figs span,.clock span,.item .top,.item .acts,.post .acts,.wcard .meta,.dleg,#dsrc,.foot,.sec .src,.wcard button,.scsteps h4{font-size:var(--fs-s)!important}
+.scsteps button b{font-size:15px}
+.sccap{max-width:none}
+/* key: small, two columns */
+.legend{font-size:11px;padding:6px 9px}
+#legend{display:grid;grid-template-columns:auto auto;gap:1px 14px;align-items:center}
+#legend .lt{grid-column:1/-1;font-size:12px;margin:2px 0}
+.legend .row{gap:5px;line-height:1.3;white-space:nowrap}.legend .row:has(.hatch){grid-column:1/-1}
+.legend i{width:34px;height:8px}
+.legend .hatch{width:16px;height:10px}
+.legend .lpin{width:13px;height:13px}
+@media (max-width:760px){#legend{grid-template-columns:auto}}
+.pv,.arrbar,.edbar,.grip,.handle{display:none!important}
 </style>
 </head>
 <body>
@@ -254,6 +292,12 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
  <b>Preview</b>
  <div class="seg" id="dirs"><button data-d="mag" aria-pressed="true">A · Magazine</button><button data-d="paper" aria-pressed="false">B · Broadsheet</button><button data-d="clay" aria-pressed="false">C · Clay studio</button></div>
  <button class="arr" id="arr" aria-pressed="false">Arrange sections</button>
+ <button class="edt" id="edt" aria-pressed="false">Edit text</button>
+</div>
+<div class="edbar" id="edbar">
+ <span>Click any heading, caption or note and type over it, or drag its bottom-right corner to resize the box. Green bars mark what you've changed. Changes stay in this browser. When you're done, press Copy my edits and paste the list in the chat.</span>
+ <button id="edundo">Undo all edits</button><button id="edcopy">Copy my edits</button>
+ <textarea class="copybox" id="edbox" readonly aria-label="Your edits"></textarea>
 </div>
 <div class="arrbar" id="arrbar">
  <span>Drag a section by ⠿, or use ↑ ↓. Sections can go above the map, in the side column or below the map.</span>
@@ -274,13 +318,14 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
  </section>
  <div class="upper" id="upper"></div>
  <div class="stage">
-  <div class="mapbox" id="mapbox">
+  <div class="mapcol"><div class="mapbox" id="mapbox">
    <canvas id="cv" aria-label="Clay relief map of federal ridings. Click a riding to fly to it."></canvas>
    <div class="tools"><input class="srch" id="srch" list="rl" placeholder="Find a riding" aria-label="Find a riding"><datalist id="rl"></datalist><div class="chips" id="chips"></div></div>
    <details class="legend" id="lgd" open><summary>Key</summary><div id="legend"></div></details>
    <div class="zoom"><button id="zin" aria-label="Zoom in">+</button><button id="zout" aria-label="Zoom out">−</button><button id="zfit" aria-label="Whole country">⌂</button></div>
    <aside class="card" id="card" aria-live="polite"></aside>
   </div>
+  <div class="rpanel" id="rpanel"><div class="rp0"><p>Click any riding on the map to see its MP, how close the last vote was, the federal money it has received since the election and its share of Budget 2026. Adjust the timeline, how spending is measured, the department and the type of government spending using the options on the right.</p><p>Each riding is shown in the colour of its MP's party. The deeper the colour, the more federal money the recipients in that riding received in total. Striped pieces were won by a narrow margin; the stripes show the two leading parties.</p><p>Money is placed at the recipient's published address, which is not always where it is spent.</p></div></div></div>
   <div class="side" id="side">
    <section class="sec" data-sec="timeline"><h3>Timeline</h3>
     <label class="opt"><input type="radio" name="tl" checked> Since the last federal election, April 28, 2025 (Liberal PM Mark Carney)</label>
@@ -288,10 +333,11 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
     <label class="opt"><input type="radio" name="tl"> Nov 2025 to Nov 2026</label>
     <label class="opt"><input type="radio" name="tl"> Nov 2025 to now</label>
     <div class="spark" id="spark" aria-label="Grants placed in ridings by month"></div>
-    <p class="note">Grants by month since the election. Pale months are still filling in.</p></section>
+    <p class="note" id="sparknote">Grants by month since the election. Pale months are still filling in.</p></section>
    <section class="sec" data-sec="departments"><h3>Departments</h3><select class="dep" id="dep" aria-label="Department"></select><p class="note" id="depnote">All departments.</p></section>
    <section class="sec" data-sec="colour"><h3>Map colour</h3>
     <label class="opt"><input type="radio" name="mc" value="tot" checked> Depth = total $ per riding</label>
+    <label class="opt"><input type="radio" name="mc" value="b26"> Depth = Budget 2026 $ per riding (estimate)</label>
     <label class="opt"><input type="radio" name="mc" value="pc"> Depth = $ per person</label>
     <label class="opt"><input type="radio" name="mc" value="chg"> Depth = change per cycle</label></section>
    <section class="sec" data-sec="layers"><h3>Show on the map</h3>
@@ -314,29 +360,29 @@ select.dep{width:100%;min-height:44px;padding:8px;border:1px solid var(--rule);b
   <section class="sec wide" data-sec="debt"><h3>Debt, interest and borrowing</h3>
    <p class="note">The deficit is only part of what Ottawa borrows. Cash also goes out as loans to Crown corporations and into buildings, ships and other assets, which the deficit leaves out. Budget 2026 calls the total its financial requirement.</p>
    <div class="fchips" id="dchips" role="group" aria-label="Chart"><button class="chip" aria-pressed="true" data-m="cash">Cash needed vs deficit</button><button class="chip" aria-pressed="false" data-m="debt">Total owed</button><button class="chip" aria-pressed="false" data-m="int">Interest on the debt</button></div>
-   <div class="dchart"><canvas id="dcv" role="img" aria-label="Clay column chart of federal borrowing, debt and interest by fiscal year"></canvas></div>
+   <div class="dchart"><canvas id="dcv" role="img" aria-label="Towers of federal borrowing, debt and interest by fiscal year rising over a map of Canada, debt and interest by fiscal year"></canvas></div>
    <div class="dleg" id="dleg"></div>
    <p class="sccap" id="dcap"></p>
    <p class="note" id="dsrc"></p></section>
-  <section class="sec wide" data-sec="scale"><h3>How big is the money?</h3>
-   <p class="note">Every amount as a stack of $100 bills. Each bill is about 0.11 mm thick, so a stack's height is the amount. Pick an amount; the camera pulls back to fit it.</p>
+  <section class="sec wide" data-sec="scale"><h3>How big is the debt?</h3>
+   <p class="note">Every amount in loonies, stacked by thickness: each coin is 1.95 mm thick. Up to about a million dollars the stack stands up beside things you know. Past that it topples over and is laid along the Trans-Canada Highway from Mile 0 in Victoria to St. John's, then back again, as many times as it takes.</p>
    <div class="clock" id="clock"></div>
-   <div class="scalebox"><div><div class="scv" id="scv"><canvas id="scc" role="img" aria-label="Clay model of a stack of $100 bills beside familiar landmarks"></canvas></div><p class="sccap" id="sccap"></p></div>
+   <div class="scalebox"><div><div class="scv" id="scv"><canvas id="scc" role="img" aria-label="A stack of loonies beside familiar landmarks, or laid along the Trans-Canada Highway for large amounts"></canvas></div><p class="sccap" id="sccap"></p></div>
    <div class="scsteps" id="scsteps"></div></div></section>
   <section class="sec wide" data-sec="watch"><h3>Budget 2026 watch list</h3>
-   <p class="note">Big, contested or open-ended commitments to follow. Amounts are the government's figures unless marked; the Parliamentary Budget Officer's view is given where it differs. Press "See the stack" to put any of them in the clay scale above.</p>
+   <p class="note">Big, contested or open-ended commitments to follow. Amounts are the government's figures unless marked; the Parliamentary Budget Officer's view is given where it differs. Press "See it in loonies" to lay any of them out in the scale above.</p>
    <div class="watch" id="watch"></div></section>
   <section class="sec" data-sec="about"><h3>How to read this map</h3><div class="about">
    <p>Each riding is shown in the colour of its MP's party. The deeper the colour, the more federal money the recipients in that riding received in total (switch to per person under Map colour). Striped pieces were won by a narrow margin; the stripes show the two leading parties.</p>
    <p>Money is placed at the recipient's published address, which is not always where it is spent. National head offices, other governments and treaty settlements are left out.</p>
    <p>Relief is real terrain, exaggerated so the Rockies, the Shield and the Appalachians read at a glance. Click any riding to fly to it; drag, pinch or scroll to move around.</p>
-   <p>This preview uses a November 2026 snapshot of the site's data. Latest spending runs to mid-November there. Timeline choices other than the default are shown for layout only, and departments filter contracts only.</p>
+   
   </div></section>
  </div>
 </main>
 <footer class="wrap foot">Data: Government of Canada open data (grants, contributions and contracts over $10,000), Elections Canada, Statistics Canada, federal budget documents; terrain from public elevation tiles. Open Government Licence – Canada. The idea for this site came from <a href="https://ottawaspends.ca/">OttawaSpends</a>.</footer>
 <div class="toast" id="toast"></div>
-<script src="https://cdnjs.cloudflare.com/ajax/libs/Sortable/1.15.0/Sortable.min.js"></script>
+
 <script>
 {
 const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
@@ -344,14 +390,13 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const money=v=>v>=1e9?'$'+(v/1e9).toFixed(1)+'B':v>=1e6?'$'+(v/1e6).toFixed(v>=1e8?0:1)+'M':v>=1e3?'$'+Math.round(v/1e3)+'K':'$'+Math.round(v);
 const store={get(k,d){try{return JSON.parse(localStorage.getItem(k))??d}catch(e){return d}},set(k,v){try{localStorage.setItem(k,JSON.stringify(v))}catch(e){}}};
 const toast=t=>{const e=$('#toast');e.textContent=t;e.classList.add('on');clearTimeout(e._t);e._t=setTimeout(()=>e.classList.remove('on'),2200)};
-const PAGES=['Federal ridings','Budget by riding','By-election ridings','BC','AB','SK','MB','ON','QC','NB','PEI','NS','NL','Yukon','NWT','Nunavut','International','Sources'];
-$('#nav').innerHTML=PAGES.map((p,i)=>`<a href="#" ${i?'':'aria-current="page"'}>${p}</a>`).join('');
-$('#nav').addEventListener('click',e=>{if(e.target.closest('a')){e.preventDefault();toast('This preview shows the federal page; other pages get the same treatment.')}});
+const PAGES=[['Federal ridings','index.html'],['Federal details','details.html'],['Budget by riding','budget.html'],['BC','bc.html'],['AB','alberta.html'],['SK','saskatchewan.html'],['MB','manitoba.html'],['ON','ontario.html'],['QC','quebec.html'],['NB','nb.html'],['PEI','pei.html'],['NS','ns.html'],['NL','nl.html'],['Yukon','yukon.html'],['NWT','nwt.html'],['Nunavut','nunavut.html'],['International','international.html'],['Sources','sources.html']];
+$('#nav').innerHTML=PAGES.map(([p,h],i)=>`<a href="${h}" ${i?'':'aria-current="page"'}>${p}</a>`).join('');
 
 /* ---------- directions and layout ---------- */
 const root=document.documentElement;
-const DEF={dir:'mag',cp:'right',upper:[],side:['timeline','departments','colour','layers'],lower:['latest','money','close','mega','debt','scale','watch','about']};
-let L=Object.assign({},DEF,store.get('toc-layout',{}));
+const DEF={dir:'clay',cp:'right',upper:[],side:['timeline','departments','colour','layers'],lower:['latest','money','close','mega','debt','scale','watch']};
+let L=Object.assign({},DEF);
 if(!L.m2){for(const k of ['upper','side','lower'])L[k]=(L[k]||[]).filter(i=>i!=='money');const i=L.lower.indexOf('close');L.lower.splice(i<0?L.lower.length:i,0,'money');L.m2=1;store.set('toc-layout',L)}
 if(!L.m3){for(const k of ['upper','side','lower'])L[k]=(L[k]||[]).filter(i=>i!=='scale'&&i!=='watch');const i=L.lower.indexOf('about');L.lower.splice(i<0?L.lower.length:i,0,'scale','watch');L.m3=1;store.set('toc-layout',L)}
 if(!L.m4){for(const k of ['upper','side','lower'])L[k]=(L[k]||[]).filter(i=>i!=='debt');const i=L.lower.indexOf('scale');L.lower.splice(i<0?L.lower.length:i,0,'debt');L.m4=1;store.set('toc-layout',L)}
@@ -383,10 +428,31 @@ const NAMES={timeline:'Timeline',departments:'Departments',colour:'Map colour',l
 $('#copy').onclick=async()=>{saveLayout();const t=`Direction: ${{mag:'A Magazine',paper:'B Broadsheet',clay:'C Clay studio'}[L.dir]}\nControls: ${L.cp==='top'?'above map':L.cp}\nAbove the map: ${(L.upper||[]).map(i=>NAMES[i]).join(', ')||'(nothing)'}\nControl column: ${L.side.map(i=>NAMES[i]).join(', ')||'(empty)'}\nBelow the map: ${L.lower.map(i=>NAMES[i]).join(', ')||'(empty)'}`;
  const c=$('#copybox');c.value=t;c.classList.add('on');try{await navigator.clipboard.writeText(t);toast('Layout copied. Paste it in the chat.')}catch(e){c.select();toast('Copy the text in the box and paste it in the chat.')}};
 
+/* ---------- edit text (preview only) ---------- */
+const ED_SEL='header h1,header p,main h1,main h2,main h3,main h4,main p,main li,main figcaption,main .note,main .sccap,main .lnote,main dt,main dd,main td,main th,main label span';
+let EDITS=store.get('toc-edits')||{};
+const edPath=el=>{const a=[];for(let e=el;e&&e!==document.body;e=e.parentElement){if(e.dataset&&e.dataset.sec){a.unshift('@'+e.dataset.sec);break}let i=1;for(let q=e.previousElementSibling;q;q=q.previousElementSibling)if(q.tagName===e.tagName)i++;a.unshift(e.tagName.toLowerCase()+(e.id?'#'+e.id:'')+':'+i)}return a.join('>')};
+const edFind=p=>{let e=document.body;for(const part of p.split('>')){if(part[0]==='@'){e=document.querySelector(`[data-sec="${part.slice(1)}"]`);if(!e)return null;continue}const[t,i]=part.split(':');const tag=t.split('#')[0].toUpperCase();let n=0,hit=null;for(const c of e.children)if(c.tagName===tag&&++n===+i){hit=c;break}if(!hit)return null;e=hit}return e};
+const edSec=el=>{const s=el.closest('[data-sec],section,header,footer');const h=s&&s.querySelector('h2,h3');return h&&h!==el?h.textContent.trim():'Section heading'};
+function edApply(){for(const[p,x]of Object.entries(EDITS)){const el=edFind(p);if(!el)continue;if(x.to!=null&&el.textContent.trim()===x.from.trim()){el.textContent=x.to;el.classList.add('edited')}if(x.w){el.style.width=x.w+'px';el.style.maxWidth='none'}if(x.h)el.style.height=x.h+'px'}}
+let edRz=null;document.addEventListener('pointerdown',e=>{const el=e.target;if(document.body.classList.contains('editing')&&el.isContentEditable)edRz={el,w:el.offsetWidth,h:el.offsetHeight}});
+document.addEventListener('pointerup',()=>{if(!edRz)return;const{el,w,h}=edRz;edRz=null;if(!el.style.width&&!el.style.height)return;const W2=el.offsetWidth,H2=el.offsetHeight;if(Math.abs(W2-w)<2&&Math.abs(H2-h)<2)return;const p=edPath(el),x=EDITS[p]||{from:el.dataset.orig||el.textContent,to:null,sec:edSec(el)};x.w=W2;x.h=H2;EDITS[p]=x;el.classList.add('edited');store.set('toc-edits',EDITS)});
+setTimeout(edApply,1500);
+function edOn(on){document.body.classList.toggle('editing',on);$('#edt').setAttribute('aria-pressed',on);$('#edt').textContent=on?'Done editing':'Edit text';
+ for(const el of $$(ED_SEL)){if(el.closest('.pv,.edbar,.arrbar,button,a,.card,select'))continue;if(on){el.contentEditable='true';if(el.dataset.orig==null)el.dataset.orig=el.textContent}else el.removeAttribute('contenteditable')}}
+$('#edt').onclick=()=>edOn(!document.body.classList.contains('editing'));
+document.addEventListener('click',e=>{if(document.body.classList.contains('editing')&&e.target.closest('a')&&e.target.closest('[contenteditable=true]'))e.preventDefault()},true);
+document.addEventListener('focusout',e=>{const el=e.target;if(!el.isContentEditable||!document.body.classList.contains('editing'))return;const p=edPath(el),from=(EDITS[p]&&EDITS[p].from)||el.dataset.orig||'',to=el.textContent;
+ const old=EDITS[p]||{};if(to.trim()===from.trim()){if(old.w||old.h)EDITS[p]={...old,to:null};else delete EDITS[p]}else{EDITS[p]={...old,from,to,sec:edSec(el)};el.classList.add('edited')}store.set('toc-edits',EDITS)});
+$('#edundo').onclick=()=>{for(const[p,x]of Object.entries(EDITS)){const el=edFind(p);if(el){el.textContent=x.from;el.style.width=el.style.height=el.style.maxWidth='';el.classList.remove('edited')}}EDITS={};store.set('toc-edits',EDITS);toast('Edits undone')};
+$('#edcopy').onclick=async()=>{const L2=Object.values(EDITS);if(!L2.length){toast('No edits yet');return}
+ const t='Text edits ('+L2.length+'):\n\n'+L2.map((x,i)=>`${i+1}. [${x.sec}]\n${x.to!=null?`Was: ${x.from.trim()}\nNow: ${x.to.trim()||'(deleted)'}`:`Text: ${x.from.trim().slice(0,80)}`}${x.w?`\nBox size: ${x.w} × ${x.h} px`:''}`).join('\n\n');
+ const c=$('#edbox');c.value=t;c.classList.add('on');try{await navigator.clipboard.writeText(t);toast('Edits copied. Paste them in the chat.')}catch(e){c.select();toast('Copy the text in the box and paste it in the chat.')}};
+
 /* ---------- map ---------- */
 const cv=$('#cv'),ctx=cv.getContext('2d'),box=$('#mapbox');
 const mobile=()=>innerWidth<=760;
-let D,R=[],byId={},land,other,lakes,urban,relief,grain,W=0,H=0,dpr=1,view={x:0,y:0,k:1},fitK=1,sel=null,hov=null,anim=null,moving=false;
+let D,R=[],byId={},land,other,lakes,urban,relief,water=null,seaT=null,seaClip=null,grain,W=0,H=0,dpr=1,view={x:0,y:0,k:1},fitK=1,sel=null,hov=null,anim=null,moving=false;
 const opts={mc:'tot',dep:'',g:true,c:true,m:true,b:true,h:true};
 function dec(geo){const p=new Path2D();for(const poly of geo)for(const r of poly){let x=0,y=0;for(let i=0;i<r.length;i+=2){x+=r[i];y+=r[i+1];i?p.lineTo(x/10,y/10):p.moveTo(x/10,y/10)}p.closePath()}return p}
 const probe=document.createElement('i');probe.style.display='none';document.body.appendChild(probe);
@@ -395,11 +461,13 @@ const rgb=s=>{const m=s.match(/[\d.]+/g).map(Number);return m.slice(0,3)};
 const hex=h=>[1,3,5].map(i=>parseInt(h.slice(i,i+2),16));
 const mix=(a,b,t)=>`rgb(${a.map((v,i)=>Math.round(v+(b[i]-v)*t)).join(',')})`;
 let C={};
+function seaTint(){if(!water)return null;if(seaT&&seaT._c===C.sea)return seaT;const c=document.createElement('canvas');c.width=water.width;c.height=water.height;const x=c.getContext('2d');x.drawImage(water,0,0);x.globalCompositeOperation='source-in';x.fillStyle=C.sea;x.fillRect(0,0,c.width,c.height);c._c=C.sea;return seaT=c}
 function theme(){C={sea:css('--sea'),other:css('--other'),clay:rgb(css('--clay')),ink:css('--ink'),bg:css('--bg')};const b=rgb(C.bg);C.dark=(b[0]+b[1]+b[2])<300;hatchCache={};need()}
 const pcol=p=>hex((D.parties[p]||D.parties.IND)[C.dark?'dark':'light']);
 let hatchCache={};
 function hatch(a,b){const k=a+b;if(hatchCache[k])return hatchCache[k];const c=document.createElement('canvas');c.width=c.height=14;const x=c.getContext('2d');x.fillStyle=a;x.fillRect(0,0,14,14);x.strokeStyle=b;x.lineWidth=4.5;x.beginPath();for(const o of [-14,0,14]){x.moveTo(o,14);x.lineTo(o+14,0)}x.stroke();return hatchCache[k]=ctx.createPattern(c,'repeat')}
 function metric(r){
+ if(opts.mc==='b26')return r.b26?r.b26[0]:0;
  if(opts.mc==='chg'){return r.cb>0?(r.c-r.cb)/r.cb:null}
  let v=0;if(opts.dep){v=(D.depts[opts.dep]||{})[r.id]||0}else{if(opts.g)v+=r.g;if(opts.c)v+=r.c}
  return opts.mc==='tot'?v:v/Math.max(r.pop,1)}
@@ -408,7 +476,7 @@ function recolor(){
  R.forEach(r=>r.t=0.08);vals.forEach(([r],i)=>r.t=0.12+0.88*(i/(vals.length-1||1))**0.9);
  R.forEach(r=>{const pc=pcol(r.rp);r.fill=mix(C.clay,pc,r.t);if(r.close){const o=pcol(r.won===r.rp?r.ru:r.won);r.fill2=mix(C.clay,o,Math.max(.3,r.t*.8))}});
  need()}
-function resize(){if(!D)return;const r=box.getBoundingClientRect();if(!r.width)return;const first=!W;dpr=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;fitK=Math.min(W/D.W,H/D.H)*1.02;if(first)home(true);need()}
+function resize(){if(!D)return;placeCard();const r=box.getBoundingClientRect();if(!r.width)return;const first=!W;dpr=Math.min(devicePixelRatio||1,2);W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;fitK=Math.min(W/D.W,H/D.H)*1.02;if(first)home(true);need()}
 let raf=0;const need=()=>{if(!raf)raf=requestAnimationFrame(()=>{raf=0;draw()})};
 const sx=x=>(x-view.x)*view.k+W/2, sy=y=>(y-view.y)*view.k+H/2;
 function setT(ox=0,oy=0){const k=view.k*dpr;ctx.setTransform(k,0,0,k,(W/2-view.x*view.k+ox)*dpr,(H/2-view.y*view.k+oy)*dpr)}
@@ -420,7 +488,7 @@ function emboss(){
  const w=cv.width,h=cv.height;for(const c of Object.values(EM))if(c.width!==w||c.height!==h){c.width=w;c.height=h}
  const m=EM.m.getContext('2d'),b=EM.b.getContext('2d'),s=EM.s.getContext('2d'),k=view.k*dpr,T=[k,0,0,k,(W/2-view.x*view.k)*dpr,(H/2-view.y*view.k)*dpr];
  m.setTransform(1,0,0,1,0,0);m.clearRect(0,0,w,h);m.setTransform(...T);m.fillStyle='#fff';m.fill(land);
- m.globalCompositeOperation='destination-out';m.lineJoin='round';m.lineWidth=5*dpr/k;m.stroke(allP);m.fill(lakes);m.globalCompositeOperation='source-over';
+ m.globalCompositeOperation='destination-out';m.lineJoin='round';m.lineWidth=5*dpr/k;m.stroke(allP);m.fill(lakes);if(water)m.drawImage(water,0,0,D.W,D.H);m.globalCompositeOperation='source-over';
  const bl=Math.max(5,11*dpr);b.setTransform(1,0,0,1,0,0);b.clearRect(0,0,w,h);b.filter=`blur(${bl}px)`;b.drawImage(EM.m,0,0);b.filter='none';
  const j=boilOn?[[0,0],[.5,-.4],[-.3,.5],[.4,.3]][boil%4]:[0,0],d=6*dpr;
  const pass=(dx,dy,col,a,op)=>{s.setTransform(1,0,0,1,0,0);s.globalCompositeOperation='source-over';s.clearRect(0,0,w,h);s.drawImage(EM.b,0,0);
@@ -466,11 +534,13 @@ function draw(){
  // coast rim
  setT(-1,-1);ctx.lineWidth=1.6*lw;ctx.strokeStyle='rgba(255,255,255,.5)';ctx.stroke(land);
  setT(1.2,1.6);ctx.lineWidth=1.6*lw;ctx.strokeStyle='rgba(0,0,0,.25)';ctx.stroke(land);setT();
+ // the sea inside riding boundaries (Hudson Bay, Arctic channels) goes back to water
+ {const t=seaTint();if(t){if(!seaClip){seaClip=new Path2D();seaClip.rect(-1e4,-1e4,3e4,3e4);seaClip.addPath(other)}ctx.save();ctx.clip(seaClip,'evenodd');ctx.drawImage(t,0,0,D.W,D.H);ctx.restore()}}
  if(hov&&hov!==sel){ctx.lineWidth=2.2*lw;ctx.strokeStyle=C.ink;ctx.stroke(hov.p)}
  if(sel){ // lift the chosen piece off the slab
   ctx.save();setT(-3,-5);ctx.shadowColor='rgba(0,0,0,.45)';ctx.shadowBlur=12*dpr;ctx.shadowOffsetX=4*dpr;ctx.shadowOffsetY=7*dpr;ctx.fillStyle=sel.fill;ctx.fill(sel.p);ctx.restore();
   ctx.save();setT(-3,-5);ctx.clip(sel.p);if(opts.h&&sel.close&&sel.fill2){const p=hatch(sel.fill,sel.fill2);p.setTransform(new DOMMatrix().scale(1/k));ctx.fillStyle=p;ctx.fill(sel.p)}
-  if(relief){ctx.globalCompositeOperation='overlay';ctx.drawImage(relief,0,0,D.W,D.H)}ctx.restore();
+  if(relief){ctx.globalCompositeOperation='overlay';ctx.drawImage(relief,0,0,D.W,D.H)}ctx.restore();{const t=seaTint();if(t){ctx.save();setT(-3,-5);ctx.clip(sel.p);ctx.drawImage(t,0,0,D.W,D.H);ctx.restore()}}
   setT(-3,-5);ctx.lineWidth=3*lw;ctx.strokeStyle=C.ink;ctx.stroke(sel.p);setT()}
  ctx.setTransform(dpr,0,0,dpr,0,0);
  const pin=(x,y,r,col)=>{ // a clay map pin standing on (x,y), with a $ on its head
@@ -494,21 +564,23 @@ function fly(x,y,k,ms=1200){
  if(matchMedia('(prefers-reduced-motion: reduce)').matches)ms=1;
  const a={...view},d=Math.hypot(x-a.x,y-a.y)*Math.min(a.k,k)/Math.max(W,H),hop=Math.min(1.6,d*.9),t0=performance.now();flying=true;cancelAnimationFrame(anim);let last=-1e9;
  const step=n=>{if(n-last<1000/12&&n-t0<ms){anim=requestAnimationFrame(step);return}last=n;boil++;const t=Math.min(1,(n-t0)/ms),e=ease(t);view.x=a.x+(x-a.x)*e;view.y=a.y+(y-a.y)*e;view.k=Math.exp(Math.log(a.k)+(Math.log(k)-Math.log(a.k))*e-hop*Math.sin(Math.PI*e));draw();if(t<1)anim=requestAnimationFrame(step);else{flying=false;need()}};anim=requestAnimationFrame(step)}
-function flyTo(r){const b=r.bb,bw=b[2]-b[0],bh=b[3]-b[1];const usableH=mobile()?H*.5:H,usableW=mobile()?W:W-360;let k=Math.min(usableW/(bw*1.7),usableH/(bh*1.7));k=Math.max(fitK*1.2,Math.min(k,320));let cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;if(mobile())cy+=H*.22/k;else cx+=170/k;fly(cx,cy,k)}
-function select(r,go=true){sel=r;need();if(!r){$('#card').classList.remove('on');return}showCard(r);if(go)flyTo(r)}
+function flyTo(r){const b=r.bb,bw=b[2]-b[0],bh=b[3]-b[1];const usableH=mobile()?H*.5:H,usableW=W;let k=Math.min(usableW/(bw*1.7),usableH/(bh*1.7));k=Math.max(fitK*1.2,Math.min(k,320));let cx=(b[0]+b[2])/2,cy=(b[1]+b[3])/2;if(mobile())cy+=H*.22/k;fly(cx,cy,k)}
+function placeCard(){const c=$('#card'),p=$('#rpanel');if(mobile()){if(c.parentNode!==box)box.appendChild(c)}else if(c.parentNode!==p)p.appendChild(c)}
+function select(r,go=true){sel=r;need();placeCard();if(!r){$('#card').classList.remove('on');return}showCard(r);if(go)flyTo(r)}
 function rank(r){const s=[...R].sort((a,b)=>(b.g+b.c)-(a.g+a.c));return s.indexOf(r)+1}
 function showCard(r){
  const P=D.parties,pn=p=>(P[p]||{name:p}).name,pc=p=>`--pc:${(P[p]||P.IND)[C.dark?'dark':'light']}`;
  const sh=Object.entries(r.sh).sort((a,b)=>b[1]-a[1]);
  const tot=r.g+r.c;
- $('#card').innerHTML=`<button class="x" aria-label="Close">×</button><h2>${esc(r.name)}</h2><p class="reg">${esc(r.reg)} · ${r.pop.toLocaleString()} people</p>
+ $('#card').innerHTML=`<button class="x" aria-label="Close">×</button><div class="ch"><h2>${esc(r.name)}</h2><p class="reg">${esc(r.reg)} · ${r.pop.toLocaleString()} people</p>
  <div><span class="pty" style="${pc(r.rp)}">${esc(r.rep)}</span>, ${esc(pn(r.rp))}${r.close?'<span class="badge">Close race</span>':''}</div>
  <div class="shares">${sh.map(([p,v])=>`<i style="width:${v}%;background:${(P[p]||P.IND)[C.dark?'dark':'light']}" title="${esc(pn(p))} ${v}%"></i>`).join('')}</div>
- <div style="font-size:14px;color:var(--mute)">${esc(pn(r.won))} won by ${r.mv.toLocaleString()} vote${r.mv===1?'':'s'} (${(+r.mp).toFixed(1)} pts) over ${esc(pn(r.ru))}${r.rp!==r.won?`; the seat is now held by the ${esc(pn(r.rp))}`:''}.</div>
- <dl class="kv"><dt>Grants since the election</dt><dd>${money(r.g)}</dd><dt>Contracts since the election</dt><dd>${money(r.c)}</dd><dt>Total</dt><dd>${money(tot)}</dd><dt>Rank of 343</dt><dd>${rank(r)}</dd></dl>
+ <div style="font-size:14px;color:var(--mute)">${esc(pn(r.won))} won by ${r.mv.toLocaleString()} vote${r.mv===1?'':'s'} (${(+r.mp).toFixed(1)} pts) over ${esc(pn(r.ru))}${r.rp!==r.won?`; the seat is now held by the ${esc(pn(r.rp))}`:''}.</div></div>
+ <div class="cs"><h3>Federal money since the election</h3><dl class="kv"><dt>Grants since the election</dt><dd>${money(r.g)}</dd><dt>Contracts since the election</dt><dd>${money(r.c)}</dd><dt>Total</dt><dd>${money(tot)}</dd><dt>Rank of 343</dt><dd>${rank(r)}</dd></dl>
  ${r.cd.length?`<h3>Top contracting departments</h3><ul>${r.cd.map(d=>`<li>${esc(d[0])}, ${money(d[1])}</li>`).join('')}</ul>`:''}
- ${r.mega.length?`<h3>Megacontracts</h3><ul>${r.mega.map(m=>`<li>${money(m[0])}, ${esc(m[1])} (${esc(m[2])})</li>`).join('')}</ul>`:''}
- ${r.bud.length?`<h3>Budget commitments naming this riding</h3><ul>${r.bud.map(b=>`<li><a href="${esc(b[3])}">${esc(b[1])}</a>: $${b[0]}M. ${esc(b[2].split('(')[0])}</li>`).join('')}</ul>`:''}`;
+ ${r.mega.length?`<h3>Megacontracts</h3><ul>${r.mega.map(m=>`<li>${money(m[0])}, ${esc(m[1])} (${esc(m[2])})</li>`).join('')}</ul>`:''}</div>
+ ${r.b26?`<div class="cs"><h3>Budget 2026 in this riding (estimate)</h3><p class="b26">About <b>${money(r.b26[0])}</b> over 2026-27 to 2030-31, or <b>$${Math.round(r.b26[1]).toLocaleString('en-CA')}</b> per person. Biggest pieces:</p><ul>${r.b26[2].map(([n,v])=>`<li>${esc(n)}: ${money(v)}</li>`).join('')}</ul><p class="note">An estimate: each measure in <a href="${esc(D.b26meta.url)}">Budget 2026</a> is shared out by population, province, past department spending or the places it names.</p></div>`:''}
+ ${r.bud.length?`<div class="cs"><h3>Budget commitments naming this riding</h3><ul>${r.bud.map(b=>`<li><a href="${esc(b[3])}">${esc(b[1])}</a>${b[0]!=null?`: $${b[0]}M`:''}. ${esc(b[2].split('(')[0])}</li>`).join('')}</ul></div>`:''}`;
  $('#card').classList.add('on');$('#card .x').onclick=()=>select(null)}
 // pointer: drag, pinch, wheel, click
 const pts=new Map();let downAt=null,pinch=null;
@@ -525,7 +597,7 @@ cv.addEventListener('pointerleave',()=>{if(hov){hov=null;need()}});
 function zoomAt(px,py,f){const nk=Math.max(fitK*.8,Math.min(400,view.k*f));const x=(px-W/2)/view.k+view.x,y=(py-H/2)/view.k+view.y;view.k=nk;view.x=x-(px-W/2)/nk;view.y=y-(py-H/2)/nk;need()}
 cv.addEventListener('wheel',e=>{e.preventDefault();zoomAt(e.offsetX,e.offsetY,Math.exp(-e.deltaY*(e.deltaMode?.05:.0016)))},{passive:false});
 $('#zin').onclick=()=>fly(view.x,view.y,Math.min(400,view.k*2),450);$('#zout').onclick=()=>fly(view.x,view.y,Math.max(fitK*.8,view.k/2),450);
-function home(now){const v={x:D.W*.55,y:D.H*.66,k:fitK*(mobile()?1.5:1.3)};if(now)view=v;else fly(v.x,v.y,v.k)}
+function home(now){const v={x:D.W*.44,y:D.H*.66,k:fitK*(mobile()?1.5:1.15)};if(now)view=v;else fly(v.x,v.y,v.k)}
 $('#zfit').onclick=()=>{select(null,false);home()};
 new ResizeObserver(()=>resize()).observe(box);
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',()=>{theme();recolor()});
@@ -534,14 +606,19 @@ new MutationObserver(()=>{theme();recolor();if(sel)showCard(sel);if(D)feed()}).o
 /* ---------- controls and stories ---------- */
 function controls(){
  const tl=D.timeline,mx=Math.max(...tl.values);const ci=tl.months.indexOf(tl.complete);
- $('#spark').innerHTML=tl.values.map((v,i)=>`<i class="${i>ci?'pale':''}" style="height:${Math.max(2,v/mx*100)}%" title="${tl.months[i]}: ${money(v)}"></i>`).join('');
+ const PER=[['2025-04','9999'],['2026-11','9999'],['2025-11','2026-10'],['2025-11','9999']];
+ const sparkUp=()=>{const k=[...document.getElementsByName('tl')].findIndex(r=>r.checked),[a,b]=PER[Math.max(0,k)],inP=m=>m>=a&&m<=b;
+  $('#spark').innerHTML=tl.values.map((v,i)=>`<i class="${i>ci?'pale':''}${inP(tl.months[i])?'':' out'}" style="height:${Math.max(2,v/mx*100)}%" title="${tl.months[i]}: ${money(v)}"></i>`).join('');
+  const ms=tl.months.filter(inP),tot=tl.values.filter((v,i)=>inP(tl.months[i])).reduce((x,y)=>x+y,0),fmt=m=>new Date(m+'-15').toLocaleDateString('en-CA',{month:'short',year:'numeric'});
+  $('#sparknote').textContent=ms.length?`${money(tot)} in grants placed in ridings, ${fmt(ms[0])} to ${fmt(ms[ms.length-1])} (${ms.length} month${ms.length>1?'s':''}). Pale bars are months still filling in.`:'No grants in this period yet.'};
+ document.getElementsByName('tl').forEach(r=>r.addEventListener('change',sparkUp));sparkUp();
  const tots=Object.entries(D.depts).map(([d,o])=>[d,Object.values(o).reduce((a,b)=>a+b,0)]).sort((a,b)=>b[1]-a[1]);
  const top5=tots.slice(0,5).map(t=>t[0]),rest=tots.slice(5).map(t=>t[0]).sort((a,b)=>a.localeCompare(b));
  $('#dep').innerHTML=`<option value="">All departments</option><optgroup label="Top 5 by contract dollars">${top5.map(d=>`<option>${esc(d)}</option>`).join('')}</optgroup><optgroup label="All others, A to Z">${rest.map(d=>`<option>${esc(d)}</option>`).join('')}</optgroup>`;
  $('#dep').onchange=e=>{opts.dep=e.target.value;$('#depnote').textContent=opts.dep?`Showing ${opts.dep} contracts only.`:'All departments.';recolor();legend()};
  $$('[name=mc]').forEach(i=>i.onchange=()=>{opts.mc=i.value;recolor();legend()});
  for(const [id,k] of [['lg','g'],['lc','c'],['lm','m'],['lb','b'],['lh','h']])$('#'+id).onchange=e=>{opts[k]=e.target.checked;if(k==='g'||k==='c')recolor();need();legend()};
- $$('[name=tl]').forEach((i,n)=>i.onchange=()=>{if(n)toast('Preview shows since-election totals; the real build switches the data.')});
+ 
  $('#rl').innerHTML=R.map(r=>`<option value="${esc(r.name)}">`).join('');
  $('#srch').onchange=e=>{const v=e.target.value.toLowerCase();const r=R.find(r=>r.name.toLowerCase()===v)||R.find(r=>r.name.toLowerCase().includes(v));if(r){select(r);e.target.blur()}};
  $('#chips').innerHTML=D.cities.map((c,i)=>`<button class="chip" data-i="${i}">${esc(c[0])}</button>`).join('');
@@ -549,7 +626,7 @@ function controls(){
 }
 function legend(){
  const lp=['LPC','CPC','BQ','NDP','GPC'];
- $('#legend').innerHTML=`<b style="font-size:13px;display:block;margin:4px 0">${opts.mc==='tot'?(opts.dep?'Contract $ per riding':'Federal $ per riding'):opts.mc==='pc'?(opts.dep?'Contract $ per person':'Federal $ per person'):'Change in contract $ vs the year before'}</b>`+lp.map(p=>{const c=pcol(p);return `<div class="row"><i style="background:linear-gradient(90deg,${mix(C.clay,c,.12)},${mix(C.clay,c,1)})"></i>${esc(D.parties[p].name)}</div>`}).join('')+`<div class="row" style="color:var(--mute)">less → more</div>${opts.h?'<div class="row"><span class="hatch"></span>Close race, stripes in the two leading parties</div>':''}${opts.b?'<div class="row"><span class="lpin" style="--c:#ff1f1f"><b style="transform:rotate(45deg)">$</b></span>Budget commitment</div>':''}${opts.m?'<div class="row"><span class="lpin" style="--c:#1e9e3e"><b style="transform:rotate(45deg)">$</b></span>Megacontract</div>':''}`}
+ $('#legend').innerHTML=`<b class="lt">${opts.mc==='b26'?'Budget 2026 $ per riding (estimate)':opts.mc==='tot'?(opts.dep?'Contract $ per riding':'Federal $ per riding'):opts.mc==='pc'?(opts.dep?'Contract $ per person':'Federal $ per person'):'Change in contract $ vs the year before'}</b>`+lp.map(p=>{const c=pcol(p);return `<div class="row"><i style="background:linear-gradient(90deg,${mix(C.clay,c,.12)},${mix(C.clay,c,1)})"></i>${esc(D.parties[p].name)}</div>`}).join('')+`<div class="row" style="color:var(--mute)">less → more</div>${opts.h?'<div class="row"><span class="hatch"></span>Close race, stripes in the two leading parties</div>':''}${opts.b?'<div class="row"><span class="lpin" style="--c:#ff1f1f"><b style="transform:rotate(45deg)">$</b></span>Budget commitment</div>':''}${opts.m?'<div class="row"><span class="lpin" style="--c:#1e9e3e"><b style="transform:rotate(45deg)">$</b></span>Megacontract</div>':''}`}
 function stories(){
  const P=D.parties,pc=r=>`--pc:${(P[r.rp]||P.IND)[C.dark?'dark':'light']}`;
 
@@ -571,19 +648,24 @@ function stories(){
 /* ---------- latest spending ---------- */
 let lf='all',lshow=6;
 const fdate=d=>new Date(d+'T12:00:00').toLocaleDateString('en-CA',{month:'short',day:'numeric',year:'numeric'});
-function postText(x,r){ // same layout as the live site: minister, department and MP tagged, then the grant, then the riding
- const X=D.x||{mps:{},depts:{},ministers:{}},tag=(h,n)=>h?'@'+h:n,mn=X.ministers[x.dept],mr=mn&&byId[mn];
- const who=[mr?tag(X.mps[mn],mr.rep):null,tag(X.depts[x.dept],x.dept),tag(X.mps[r.id],r.rep)].filter((v,i,a)=>v&&a.indexOf(v)===i);
- const t=`.${who.join(', ')}, ${x.who} ${x.k==='g'?(x.prog||x.what)+' grant':x.what+' contract'}, ${x.city||''}, $${x.v.toLocaleString('en-CA')}, ${x.prov||''}, #TrackingOurCash ${r.rp} riding ${r.name} ${tag(X.mps[r.id],r.rep)}`;
- return x.url?t+' '+x.url:t}
+function postText(x,r){ // plain-language layout: amount and place, who announced it, what it is for, the riding it lands in, the record
+ const X=D.x||{mps:{},depts:{},ministers:{}},tag=h=>h?' @'+h:'',mn=X.ministers[x.dept],mr=mn&&byId[mn];
+ const by=mr?`Announced by ${X.mps[mn]?'@'+X.mps[mn]:mr.rep} (${mr.rp} riding ${mr.name})`:(X.depts[x.dept]?'Announced by @'+X.depts[x.dept]:'');
+ const place=[x.city,x.prov].filter(Boolean).join(', ');
+ const kind=x.k==='g'?'grant':'contract';
+ return [[`$${x.v.toLocaleString('en-CA')}`,place,by].filter(Boolean).join(' - '),
+  `${x.dept},`,
+  `${x.who} ${x.k==='g'?(x.prog||x.what):x.what} ${kind},`,
+  `${x.k==='g'?'Grant':'Contract'} riding: ${r.rp}${r.close?' (close riding)':''} ${r.name} - ${r.rep}${tag(X.mps[r.id])}`,
+  x.url||''].filter(Boolean).join('\n')}
 function feed(){
  const P=D.parties;let L2=D.latest.filter(x=>byId[x.rid]);
  if(lf==='g'||lf==='c')L2=L2.filter(x=>x.k===lf);if(lf==='big')L2=L2.filter(x=>x.v>=1e6);if(lf==='close')L2=L2.filter(x=>byId[x.rid].close);
- const hl=t=>esc(t).replace(/(^|[\s.,(])(@[A-Za-z0-9_]{1,15})/g,'$1<span class="at">$2</span>').replace(/\$[\d,]+/,m=>`<b>${m}</b>`).replace(/#TrackingOurCash/,'<span class="at">#TrackingOurCash</span>');
+ const hl=t=>esc(t).replace(/(^|[\s.,(])(@[A-Za-z0-9_]{1,15})/g,'$1<span class="at">$2</span>').replace(/\$[\d,]+/,m=>`<b>${m}</b>`);
  $('#feed').innerHTML=L2.slice(0,lshow).map(x=>{const r=byId[x.rid];const pc=(D.parties[r.rp]||D.parties.IND)[C.dark?'dark':'light'];return `<article class="post"><div class="av" aria-hidden="true" style="background:${pc}" title="${esc((D.parties[r.rp]||D.parties.IND).name)} MP">$</div><div>
   <div class="ph"><b>TrackingOurCash</b><span>${fdate(x.d)}</span><span class="kind">${x.k==='g'?'Grant':'Contract'}</span></div>
-  <p class="pt">${hl(postText(x,r))}</p>
-  <div class="acts"><button class="rid" data-id="${r.id}" style="--pc:${(D.parties[r.rp]||D.parties.IND)[C.dark?'dark':'light']}"><span>${esc(r.name)}</span></button>${r.close?'<span class="badge">Close</span>':''}${x.url?`<a href="${esc(x.url)}">Source record</a>`:''}<button data-post="${D.latest.indexOf(x)}">Copy post</button></div></div></article>`}).join('')||'<p>No records match.</p>';
+  <p class="pt">${hl(postText(x,r)).replace('(close riding)',`<span class="badge cr" style="background:${pc}">Close riding</span>`)}</p>
+  <div class="acts"><button class="rid" data-id="${r.id}" style="--pc:${(D.parties[r.rp]||D.parties.IND)[C.dark?'dark':'light']}"><span>${esc(r.name)}</span></button>${r.close?`<span class="badge" style="background:${pc}">Close riding</span>`:''}${x.url?`<a href="${esc(x.url)}">Source record</a>`:''}<button data-post="${D.latest.indexOf(x)}">Copy post</button></div></div></article>`}).join('')||'<p>No records match.</p>';
  $('#lmore').style.display=L2.length>lshow?'':'none'}
 $('#lf').onclick=e=>{const b=e.target.closest('button');if(!b)return;lf=b.dataset.f;lshow=6;$$('#lf button').forEach(x=>x.setAttribute('aria-pressed',x===b));feed()};
 $('#lmore').onclick=()=>{lshow+=12;feed()};
@@ -593,10 +675,11 @@ $('#feed').onclick=async e=>{const r=e.target.closest('.rid');if(r){select(byId[
 /* ---------- load ---------- */
 (async()=>{
  try{
+  const wimg=new Promise(ok=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src='water.webp'});
   const [d,img]=await Promise.all([fetch('data.json').then(r=>{if(!r.ok)throw new Error(r.status);return r.json()}),new Promise((ok,no)=>{const i=new Image();i.onload=()=>ok(i);i.onerror=()=>ok(null);i.src='relief.webp'})]);
-  D=d;relief=img;
+  D=d;relief=img;wimg.then(w=>{water=w;seaT=null;need()});
   R=D.ridings;allP=new Path2D();for(const r of R){r.p=dec(r.geo);delete r.geo;allP.addPath(r.p);byId[r.id]=r;r.bsum=r.bud.reduce((a,b)=>a+(+b[0]||0),0)}
-  land=dec(D.land);other=dec(D.other);lakes=dec(D.lakes);urban=dec(D.urban);
+  land=dec(D.land);other=dec(D.other);lakes=dec(D.lakes);urban=dec(D.urban);window.MAPGEO={land,lakes,other,W:D.W,H:D.H,relief:img,provs:Object.values(D.provs||{}).map(dec),water:()=>water};dispatchEvent(new Event('mapgeo'));
   const g=document.createElement('canvas');g.width=g.height=128;const gx=g.getContext('2d');const im=gx.createImageData(128,128);let s=7;for(let i=0;i<im.data.length;i+=4){s=s*16807%2147483647;const v=200+(s%56);im.data[i]=im.data[i+1]=im.data[i+2]=v;im.data[i+3]=255}gx.putImageData(im,0,0);grain=ctx.createPattern(g,'repeat');
   if(innerWidth<1100)$('#lgd').open=false;applyLayout();theme();recolor();controls();legend();stories();feed();resize();
  }catch(err){$('#hl').textContent='The map data did not load. Reload the page to try again.';console.error(err)}
@@ -608,21 +691,22 @@ $('#feed').onclick=async e=>{const r=e.target.closest('.rid');if(r){select(byId[
 (()=>{
 const $=s=>document.querySelector(s);
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
-const BILL=0.00011; // metres per $100 bill
+const LOON=0.00195,DIAM=0.0265; // a loonie is 1.95 mm thick and 26.5 mm across
+const TCH=[["Victoria",406.5,4334.9,0],["Nanaimo",403.3,4242.6,116],["Horseshoe Bay",456.7,4242.9,183],["Vancouver",469.0,4263.1,212],["Hope",578.2,4295.1,355],["Kamloops",705.7,4193.1,561],["Revelstoke",857.5,4212.2,754],["Golden",949.4,4209.6,870],["Lake Louise",1004.9,4213.1,940],["Banff",1036.4,4252.2,1003],["Calgary",1131.6,4296.2,1136],["Medicine Hat",1333.5,4464.8,1467],["Swift Current",1539.1,4479.9,1727],["Moose Jaw",1699.0,4495.8,1929],["Regina",1764.1,4498.4,2011],["Brandon",2086.4,4597.1,2436],["Winnipeg",2287.2,4601.8,2688],["Kenora",2476.7,4613.4,2927],["Dryden",2594.7,4608.0,3075],["Thunder Bay",2867.4,4742.7,3456],["Nipigon",2931.7,4664.8,3583],["Marathon",3070.2,4678.4,3757],["Wawa",3203.3,4738.8,3940],["Sault Ste. Marie",3265.7,4894.8,4149],["Sudbury",3518.2,4844.5,4468],["North Bay",3638.9,4834.9,4618],["Pembroke",3829.5,4836.6,4854],["Ottawa",3950.3,4846.7,5004],["Montréal",4106.5,4782.6,5212],["Drummondville",4171.7,4712.1,5331],["Lévis",4227.1,4578.7,5510],["Rivière-du-Loup",4297.0,4423.5,5722],["Edmundston",4401.4,4432.6,5852],["Grand Falls",4456.5,4446.3,5923],["Fredericton",4586.6,4519.2,6108],["Moncton",4709.2,4439.5,6289],["Amherst",4762.3,4444.1,6355],["Truro",4852.3,4454.8,6467],["New Glasgow",4882.7,4407.5,6536],["Port Hastings",4964.1,4351.4,6658],["North Sydney",5007.7,4250.4,6794],["Port aux Basques",4996.9,4076.1,7011],["Corner Brook",4984.9,3899.0,7233],["Deer Lake",5002.2,3857.4,7290],["Grand Falls-Windsor",5122.7,3804.2,7455],["Gander",5182.1,3755.6,7551],["Clarenville",5273.1,3796.5,7676],["St. John's",5389.4,3791.2,7821]];
 const SRC={b26:'https://budget.canada.ca/2026/report-rapport/anx1-en.html',cht:'https://www.canada.ca/en/department-finance/programs/federal-transfers/major-federal-transfers.html',pbo:'https://distribution-a617274656661637473.pbo-dpb.ca/d9d3415133192ca198d9b5ee6d6c49c5d6a27b01fe80bb65955b056a0e548523',alto:'https://www.bnnbloomberg.ca/business/politics/2026/10/01/quebec-city-toronto-high-speed-rail-could-cost-up-to-113-b-warns-budget-watchdog',fb:'https://federalbudget.ca/analysis/budget-2026-highlights'};
 const FIG={debt:1366.5e9,debt31:1593.0e9,net:1538.3e9,int:60.2e9,int31:85.5e9,spend:602.9e9,spend31:685.7e9,def:62.3e9,cht:57.419e9};
 const fmt=v=>v>=1e12?'$'+(v/1e12).toFixed(2).replace(/\.?0+$/,'')+' trillion':v>=1e9?'$'+(v/1e9).toFixed(1).replace(/\.0$/,'')+' billion':v>=1e6?'$'+(v/1e6).toFixed(1).replace(/\.0$/,'')+' million':'$'+v.toLocaleString('en-CA');
-const len=m=>m>=1000?(m/1000).toLocaleString('en-CA',{maximumFractionDigits:m>=1e5?0:1})+' km':m>=1?m.toLocaleString('en-CA',{maximumFractionDigits:m>=10?0:1})+' m':Math.round(m*100)+' cm';
+const len=m=>m>=1000?(m/1000).toLocaleString('en-CA',{maximumFractionDigits:m>=1e5?0:m<1e4?2:1})+' km':m>=1?m.toLocaleString('en-CA',{maximumFractionDigits:m>=10?0:2})+' m':(Math.round(m*1000)/10)+' cm';
 const STEPS=[
- {g:'Scale',v:100,cap:'One $100 bill. About 15 cm by 7 cm, and a tenth of a millimetre thick.'},
- {v:1000,cap:'Ten $100 bills. Still fits in a wallet.'},
- {v:1e5,cap:'A thousand bills make a stack about as tall as a coffee mug.'},
- {v:1e6,cap:'Ten thousand bills: a stack about waist-high on an adult.'},
- {v:1e8,cap:'Taller than the Peace Tower on Parliament Hill. This is where the map\'s megacontracts start.'},
- {v:1e9,cap:'Twice the height of the CN Tower.'},
- {v:FIG.cht,l:'$57.4 billion',t:'Canada Health Transfer, 2026-27',cap:'What Ottawa sends the provinces for health care in a year (2026-27, preliminary). The stack passes the height where jets fly, many times over.',src:SRC.cht},
- {v:1e12,cap:'A trillion dollars is more than twice as high as the International Space Station orbits.'},
- {g:'Canada\'s books',v:FIG.int,t:'Interest on the debt, 2026-27',cap:'Public debt charges this year: what the government pays just to carry its debt. That is more than it sends the provinces for health care.',src:SRC.b26},
+ {g:'Scale',v:100,cap:'One hundred loonies stand 19.5 cm tall, about the height of a car tire lying on its side. A raccoon sitting up is twice as tall.'},
+ {v:1000,cap:'A thousand loonies stand 1.95 m tall, well over twice the height of a picnic table.'},
+ {v:1e5,cap:'A hundred thousand loonies stand 195 m tall: twice the height of Canada\'s tallest Sitka spruce, and a third of the way up the CN Tower.'},
+ {v:1e6,cap:'A million loonies would stand almost 2 km tall, three and a half CN Towers, so the stack topples over and is laid along the road instead.'},
+ {v:1e8,cap:'A hundred million loonies, laid along the Trans-Canada Highway from Mile 0 in Victoria, run 195 km. This is where the map\'s megacontracts start.'},
+ {v:1e9,cap:'A billion loonies cross the Rockies and reach the Prairies.'},
+ {v:1e12,cap:'A trillion dollars in loonies.'},
+ {g:'Canada\'s books',v:FIG.cht,l:'$57.4 billion',t:'Canada Health Transfer, 2026-27',cap:'What Ottawa sends the provinces for health care in a year (2026-27, preliminary).',src:SRC.cht},
+ {v:FIG.int,t:'Interest on the debt, 2026-27',cap:'Public debt charges this year: what the government pays just to carry its debt. That is more than it sends the provinces for health care.',src:SRC.b26},
  {v:FIG.int31,t:'Interest on the debt, 2030-31',cap:'Budget 2026 projects interest costs rising to $85.5 billion a year by 2030-31, about 14 cents of every dollar of revenue.',src:SRC.b26},
  {v:FIG.spend,t:'Total spending, 2026-27',cap:'Everything the federal government plans to spend this year, interest included. Revenue is $540.3 billion, so the gap is a $62.3 billion deficit.',src:SRC.b26},
  {v:FIG.spend31,t:'Total spending, 2030-31',cap:'Planned total spending in 2030-31, the last year of the Budget 2026 plan. Deficits continue every year to then.',src:SRC.b26},
@@ -650,73 +734,227 @@ setInterval(()=>{$('#tick').textContent='$'+Math.round((Date.now()-t0)/1000*perS
 /* steps list */
 let cur=0,custom=null;
 const label=s=>s.l||fmt(s.v);
-function steps(){ $('#scsteps').innerHTML=STEPS.map((s,i)=>(s.g?`<h4>${esc(s.g)}</h4>`:'')+`<button aria-pressed="${!custom&&i===cur}" data-i="${i}"><b>${esc(label(s))}</b><span>${esc(s.t||(s.v<=1000?(s.v/100===1?'one bill':s.v/100+' bills'):len(s.v/100*BILL)+' of bills'))}</span></button>`).join('')}
+function steps(){ $('#scsteps').innerHTML=STEPS.map((s,i)=>(s.g?`<h4>${esc(s.g)}</h4>`:'')+`<button aria-pressed="${!custom&&i===cur}" data-i="${i}"><b>${esc(label(s))}</b><span>${esc(s.t||(len(s.v*LOON)+' of loonies'))}</span></button>`).join('')}
 $('#scsteps').onclick=e=>{const b=e.target.closest('button');if(!b)return;custom=null;go(+b.dataset.i)};
 
-/* clay scene */
+/* loonie scene: small amounts stand as a stack; big ones topple onto the Trans-Canada Highway */
 const cv=$('#scc'),ctx=cv.getContext('2d');let W=0,H=0,dpr=1;
-const REF=[ // height m, label, kind
- {h:.095,n:'Coffee mug',k:'mug',w:.12},{h:1.75,n:'Adult',k:'person',w:.36},{h:12,n:'House',k:'house',w:14},{h:92.2,n:'Peace Tower',k:'tower',w:22},
- {h:553.3,n:'CN Tower',k:'cn',w:60},{h:5959,n:'Mount Logan',k:'mtn',w:18000},{h:11000,n:'Jets fly here',k:'line'},{h:100000,n:'Edge of space',k:'line'},{h:408000,n:'Space Station',k:'iss'}];
-let view={lv:Math.log(.2),lh:Math.log(BILL)},anim=null;
-function css(n){return getComputedStyle(document.documentElement).getPropertyValue(n).trim()}
-function size(){const r=cv.getBoundingClientRect();dpr=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;draw()}
+const STAND=1000; // metres: anything taller topples onto the highway
+// a small world beside the stack, in metres from the stack: a raccoon, a car tire, a picnic table, Sitka spruces, the CN Tower
+const OBJ={semi:228,rac:1.2,tire:.55,table:2.3,spruce:[[40,96],[58,78],[72,90],[88,66],[104,84],[120,58],[136,74]],cn:205};
+const viewFor=m=>{const near=[.21,.42,.76,96,553.3].filter(h=>h<=m*(m>50?2.5:3.5)).reduce((a,h)=>Math.max(a,h),0);return m>50?Math.max(m*1.3,420):Math.max(m,near)*1.3};
+let view={lv:Math.log(viewFor(100*LOON)),lh:Math.log(100*LOON)},anim=null,xf=0,rac=0,drops=null,trk=0;
+const CONVOY=5000,SEMI=21.9,modeOf=m=>m<=STAND?0:m<=CONVOY?1:2;
+function size(){const r=cv.getBoundingClientRect();dpr=Math.min(2,devicePixelRatio||1);W=r.width;H=r.height;cv.width=W*dpr;cv.height=H*dpr;
+ const st=$('#scsteps');st.style.maxHeight=innerWidth>820?H+'px':'';draw()}
+const lg=(x0,y0,x1,y1,stops)=>{const g=ctx.createLinearGradient(x0,y0,x1,y1);stops.forEach((c,i)=>g.addColorStop(i/(stops.length-1),c));return g};
+function soft(fn,blur=8,ox=3,oy=4,a=.25){ctx.save();ctx.shadowColor=`rgba(30,20,10,${a})`;ctx.shadowBlur=blur;ctx.shadowOffsetX=ox;ctx.shadowOffsetY=oy;fn();ctx.restore()}
+function tag(t,s,x,y,ink,mute,align="left"){ctx.textAlign=align;ctx.textBaseline='bottom';ctx.font='700 13px Inter,sans-serif';ctx.lineWidth=4;ctx.strokeStyle='rgba(255,255,255,.75)';ctx.strokeText(t,x,y-14);ctx.fillStyle='#1f2a30';ctx.fillText(t,x,y-14);
+ ctx.font='500 11px Inter,sans-serif';ctx.strokeText(s,x,y-1);ctx.fillStyle='#4d5a61';ctx.fillText(s,x,y-1)}
+function raccoon(x,y,s){ // sitting up, facing us; s = px per metre; 100 units = 0.42 m
+ const u=.42*s/100;if(u<.04)return;ctx.save();ctx.translate(x,y);ctx.scale(u,u);
+ // ringed tail curled on the ground to the right
+ const tp=t=>[18+t*44-Math.sin(t*3)*4,-6-t*20+Math.sin(t*6)*3];
+ for(let i=0;i<=14;i++){const t=i/14,[a,b]=tp(t);ctx.fillStyle=i%3===2?'#2b2826':'#8a857e';ctx.beginPath();ctx.ellipse(a,b,10-t*3,9-t*2.5,-.6,0,7);ctx.fill()}
+ soft(()=>{ctx.fillStyle=lg(-26,-72,26,0,['#9d9891','#6b6762','#4f4c48']);ctx.beginPath();ctx.ellipse(0,-36,27,36,0,0,7);ctx.fill()},6/u,2/u,3/u);
+ ctx.fillStyle='#c9c2b6';ctx.beginPath();ctx.ellipse(0,-30,15,23,0,0,7);ctx.fill();
+ ctx.fillStyle='#3a3734';for(const sx of[-1,1]){ctx.beginPath();ctx.ellipse(sx*19,-3,10,5,0,0,7);ctx.fill();ctx.beginPath();ctx.ellipse(sx*9,-17,6,9,sx*.2,0,7);ctx.fill()}
+ // head
+ ctx.fillStyle='#8f8a83';for(const sx of[-1,1]){ctx.beginPath();ctx.moveTo(sx*7,-92);ctx.lineTo(sx*17,-106);ctx.lineTo(sx*21,-88);ctx.closePath();ctx.fill();ctx.fillStyle='#f0ebe3';ctx.beginPath();ctx.moveTo(sx*11,-93);ctx.lineTo(sx*16,-101);ctx.lineTo(sx*18,-91);ctx.closePath();ctx.fill();ctx.fillStyle='#8f8a83'}
+ soft(()=>{ctx.fillStyle=lg(-22,-100,22,-58,['#aaa59e','#7d7872']);ctx.beginPath();ctx.ellipse(0,-80,22,19,0,0,7);ctx.fill()},4/u,1/u,2/u);
+ ctx.fillStyle='#f3efe8';ctx.beginPath();ctx.ellipse(0,-72,17,11,0,0,7);ctx.fill();ctx.beginPath();ctx.ellipse(-8,-89,6,3,0,0,7);ctx.ellipse(8,-89,6,3,0,0,7);ctx.fill();
+ ctx.fillStyle='#211f1d';ctx.beginPath();ctx.moveTo(-21,-80);ctx.quadraticCurveTo(-12,-90,-3,-80);ctx.quadraticCurveTo(0,-77,3,-80);ctx.quadraticCurveTo(12,-90,21,-80);ctx.quadraticCurveTo(12,-71,4,-76);ctx.quadraticCurveTo(0,-74,-4,-76);ctx.quadraticCurveTo(-12,-71,-21,-80);ctx.fill();
+ ctx.fillStyle='#fff';ctx.beginPath();ctx.arc(-10,-81,2.2,0,7);ctx.arc(10,-81,2.2,0,7);ctx.fill();
+ ctx.fillStyle='#1b1918';ctx.beginPath();ctx.ellipse(0,-69,4,3,0,0,7);ctx.fill();
+ ctx.restore()}
+function tire(xc,gy,s){const r=.33*s,h=.21*s;if(r<1)return;
+ soft(()=>{ctx.fillStyle=lg(xc-r,0,xc+r,0,['#141414','#3a3a3a','#1c1c1c','#0d0d0d']);ctx.beginPath();ctx.ellipse(xc,gy,r,r*.18,0,0,Math.PI);ctx.lineTo(xc-r,gy-h);ctx.ellipse(xc,gy-h,r,r*.18,0,Math.PI,0,true);ctx.closePath();ctx.fill()});
+ ctx.strokeStyle='rgba(255,255,255,.08)';ctx.lineWidth=Math.max(1,r*.025);for(let i=-8;i<=8;i++){const t=i/9,x=xc+t*r;ctx.beginPath();ctx.moveTo(x,gy-h+r*.18*Math.sqrt(1-t*t));ctx.lineTo(x,gy+r*.18*Math.sqrt(1-t*t)-1);ctx.stroke()}
+ ctx.fillStyle='#262626';ctx.beginPath();ctx.ellipse(xc,gy-h,r,r*.18,0,0,7);ctx.fill();
+ ctx.fillStyle=lg(xc-r*.6,0,xc+r*.6,0,['#d9dde0','#8c949a','#c7cdd1']);ctx.beginPath();ctx.ellipse(xc,gy-h,r*.6,r*.11,0,0,7);ctx.fill();
+ ctx.fillStyle='#5f666b';ctx.beginPath();ctx.ellipse(xc,gy-h,r*.2,r*.04,0,0,7);ctx.fill()}
+function table(xc,gy,s){const L=1.8*s,T=.76*s;if(L<3)return;const x0=xc-L/2,wd=['#c98d52','#a36a35','#7a4d24'];
+ ctx.lineCap='round';ctx.strokeStyle='#7a4d24';ctx.lineWidth=Math.max(1,.07*s);
+ for(const e of[x0+L*.14,x0+L*.86]){ctx.beginPath();ctx.moveTo(e-.32*s,gy);ctx.lineTo(e+.12*s,gy-T);ctx.moveTo(e+.32*s,gy);ctx.lineTo(e-.12*s,gy-T);ctx.stroke()}
+ soft(()=>{ctx.fillStyle=lg(0,gy-.47*s,0,gy-.43*s,wd);ctx.fillRect(x0-.1*s,gy-.47*s,L+.2*s,.05*s)},4,1,2,.2);
+ soft(()=>{ctx.fillStyle=lg(0,gy-T-.06*s,0,gy-T,wd);rrect(x0,gy-T-.06*s,L,.06*s,.015*s);ctx.fill()},6,2,4,.25);
+ ctx.strokeStyle='rgba(80,45,15,.35)';ctx.lineWidth=1;for(let i=1;i<6;i++){ctx.beginPath();ctx.moveTo(x0+L*i/6,gy-T-.06*s);ctx.lineTo(x0+L*i/6,gy-T);ctx.stroke()}}
+function rrect(x,y,w,h,r){ctx.beginPath();ctx.roundRect?ctx.roundRect(x,y,w,h,r):ctx.rect(x,y,w,h)}
+function spruce(x,gy,h,s){const H2=h*s;if(H2<2)return;const w=h*.34*s;
+ ctx.fillStyle='#4a3424';ctx.fillRect(x-w*.05,gy-H2*.15,w*.1,H2*.15);
+ const tiers=14;for(let i=0;i<tiers;i++){const t=i/tiers,y=gy-H2*(.1+.9*t),ww=w*(1-t)*.55+w*.04;
+  ctx.fillStyle=i%2?'#24492f':'#2d5a3a';ctx.beginPath();ctx.moveTo(x,y-H2*.1);ctx.quadraticCurveTo(x+ww*.4,y-H2*.04,x+ww,y+H2*.012);ctx.lineTo(x-ww,y+H2*.012);ctx.quadraticCurveTo(x-ww*.4,y-H2*.04,x,y-H2*.1);ctx.fill()}}
+function cnTower(x,gy,s){const hp=553.3*s;if(hp<4)return;const Y=m=>gy-m*s;
+ soft(()=>{ctx.fillStyle=lg(x-15*s,0,x+15*s,0,['#f2f2f0','#c9c9c6','#9e9e9a']);ctx.beginPath();ctx.moveTo(x-16*s,gy);ctx.lineTo(x-4.5*s,Y(447));ctx.lineTo(x+4.5*s,Y(447));ctx.lineTo(x+16*s,gy);ctx.closePath();ctx.fill();
+  ctx.beginPath();ctx.ellipse(x,Y(342),24*s,9*s,0,0,7);ctx.fill();ctx.fillStyle='#8f9aa3';ctx.fillRect(x-22*s,Y(346),44*s,5*s);
+  ctx.fillStyle='#d7d7d4';ctx.beginPath();ctx.ellipse(x,Y(447),7*s,4*s,0,0,7);ctx.fill();
+  ctx.strokeStyle='#bdbdb9';ctx.lineWidth=Math.max(1,2.2*s);ctx.beginPath();ctx.moveTo(x,Y(447));ctx.lineTo(x,Y(553.3));ctx.stroke()},8,3,4,.2)}
+function stack(cx,gy,h,s,v){const real=DIAM*s,bw=real>=12?real:Math.max(real,12),sh=Math.max(h*s,2),bx=cx-bw/2,by=gy-sh,ry=Math.min(bw*.18,7);
+ soft(()=>{ctx.fillStyle=lg(bx,0,bx+bw,0,['#b8860b','#ffe28a','#f2c13a','#a8790c']);ctx.fillRect(bx,by,bw,sh)},8,3,3,.3);
+ const coin=LOON*s;ctx.save();ctx.beginPath();ctx.rect(bx,by,bw,sh);ctx.clip();
+ if(coin>=2){ctx.strokeStyle='rgba(110,70,0,.5)';ctx.lineWidth=Math.min(1,coin*.35);for(let y=gy-coin;y>by;y-=coin){ctx.beginPath();ctx.moveTo(bx,y);ctx.lineTo(bx+bw,y);ctx.stroke()}}
+ else{ctx.fillStyle='rgba(110,70,0,.16)';for(let y=gy;y>by;y-=3)ctx.fillRect(bx,y,bw,1)}ctx.restore();
+ coinFace(cx,by,bw/2,ry);return{by,bw,real}}
 function clay(path,c1,c2,shadow=true){ctx.save();if(shadow){ctx.shadowColor='rgba(40,25,10,.28)';ctx.shadowBlur=10;ctx.shadowOffsetX=4;ctx.shadowOffsetY=5}const b=path.b;const g=ctx.createLinearGradient(b[0],b[1],b[2],b[3]);g.addColorStop(0,c1);g.addColorStop(1,c2);ctx.fillStyle=g;ctx.fill(path.p);ctx.restore();if(window.CLAYTEX){ctx.save();ctx.clip(path.p);ctx.fillStyle=ctx.createPattern(CLAYTEX(),'repeat');ctx.fillRect(0,0,W,H);ctx.restore()}ctx.save();ctx.strokeStyle='rgba(60,35,15,.25)';ctx.lineWidth=1.2;ctx.stroke(path.p);ctx.restore()}
 function P(fn,b){const p=new Path2D();fn(p);return{p,b}}
 function rr(p,x,y,w,h,r){r=Math.min(r,w/2,h/2);p.roundRect?p.roundRect(x,y,w,h,r):p.rect(x,y,w,h)}
-function bill(x,y,w,rot){ctx.save();ctx.translate(x,y);ctx.rotate(rot);const h=w*.458;clay(P(p=>rr(p,-w/2,-h/2,w,h,w*.06),[-w/2,-h/2,w/2,h/2]),'#d9a877','#9a6a43');ctx.fillStyle='rgba(255,240,220,.55)';ctx.beginPath();ctx.arc(w*.22,0,h*.28,0,7);ctx.fill();ctx.fillStyle='#5d3a1f';ctx.font=`800 ${h*.3}px Inter,sans-serif`;ctx.textAlign='left';ctx.textBaseline='middle';ctx.fillText('100',-w*.42,-h*.22);ctx.font=`800 ${h*.36}px Inter,sans-serif`;ctx.fillText('$',w*.17,h*.02);ctx.restore()}
+function hendeca(p,cx,cy,rx,ry,rot=0){for(let i=0;i<11;i++){const a=rot-Math.PI/2+i*2*Math.PI/11;i?p.lineTo(cx+Math.cos(a)*rx,cy+Math.sin(a)*ry):p.moveTo(cx+Math.cos(a)*rx,cy+Math.sin(a)*ry)}p.closePath()}
+function coinFace(cx,cy,r,ry=r,rot=0){ // the 11-sided loonie seen from above, with a loon on the water
+ clay(P(p=>hendeca(p,cx,cy,r,ry,rot),[cx-r,cy-ry,cx+r,cy+ry]),'#ffe08a','#b8860b');
+ ctx.save();ctx.strokeStyle='rgba(120,80,0,.45)';ctx.lineWidth=Math.max(1,r*.05);ctx.beginPath();ctx.ellipse(cx,cy,r*.78,ry*.78,0,0,7);ctx.stroke();
+ if(r>9){ctx.fillStyle='rgba(110,70,0,.55)';ctx.beginPath();ctx.ellipse(cx-r*.05,cy+ry*.08,r*.32,ry*.13,0,0,7);ctx.fill();ctx.beginPath();ctx.arc(cx+r*.25,cy-ry*.12,r*.1,0,7);ctx.fill();
+  ctx.strokeStyle='rgba(110,70,0,.4)';ctx.beginPath();ctx.moveTo(cx-r*.55,cy+ry*.3);ctx.lineTo(cx+r*.55,cy+ry*.3);ctx.stroke()}
+ ctx.restore()}
+/* the Trans-Canada Highway, Mile 0 in Victoria to St. John's, in the map's km grid; 4th number = km along the road */
+let route=null;
+function buildRoute(){if(route)return route;const pts=TCH.map(t=>({n:t[0],x:t[1],y:t[2],d:t[3]}));
+ const nm=pts.map((p,i)=>{const a=pts[Math.max(0,i-2)],b=pts[Math.min(pts.length-1,i+2)],dx=b.x-a.x,dy=b.y-a.y,l=Math.hypot(dx,dy)||1;return[-dy/l,dx/l]});
+ return route={pts,nm,len:pts[pts.length-1].d}}
+function at(d){const R=buildRoute(),p=R.pts;d=Math.max(0,Math.min(R.len,d));let i=1;while(i<p.length-1&&p[i].d<d)i++;const a=p[i-1],b=p[i],t=(d-a.d)/((b.d-a.d)||1);return{x:a.x+(b.x-a.x)*t,y:a.y+(b.y-a.y)*t,i,nx:R.nm[i-1][0]+(R.nm[i][0]-R.nm[i-1][0])*t,ny:R.nm[i-1][1]+(R.nm[i][1]-R.nm[i-1][1])*t}}
+function nearest(d){const p=buildRoute().pts;let b=p[0];for(const q of p)if(Math.abs(q.d-d)<Math.abs(b.d-d))b=q;return b.n}
+function roadFacts(km){const R=buildRoute(),N=km/R.len,full=Math.floor(N),rest=km-full*R.len,east=full%2===0,d=east?rest:R.len-rest;return{N,full,rest,east,d,near:nearest(d)}}
+function fitFor(km){const R=buildRoute();let x0=1e9,y0=1e9,x1=-1e9,y1=-1e9;const dmax=Math.min(km,R.len);
+ for(const p of R.pts)if(p.d<=dmax){x0=Math.min(x0,p.x);y0=Math.min(y0,p.y);x1=Math.max(x1,p.x);y1=Math.max(y1,p.y)}
+ const e=at(dmax);x0=Math.min(x0,e.x);y0=Math.min(y0,e.y);x1=Math.max(x1,e.x);y1=Math.max(y1,e.y);if(km>=R.len){y0-=(y1-y0)*.4;x0-=60;x1+=60}
+ const pad=Math.max(km<50?6:120,(x1-x0)*.08),w=Math.max(x1-x0,km<50?24:260)+pad*2,h=Math.max(y1-y0,km<50?18:200)+pad*2.6;
+ return{cx:(x0+x1)/2,cy:(y0+y1)/2-pad*.15,lk:Math.log(Math.min((W-20)/w,(H-60)/h))}}
+let cam=null,wt=null,oc=null;
+function drawRoad(m,ink,mute){
+ const km=m/1000,R=buildRoute(),G=window.MAPGEO,f=roadFacts(km),dark=(()=>{const q=getComputedStyle(document.body).backgroundColor.match(/[\d.]+/g).map(Number);return q[0]+q[1]+q[2]<300})();
+ const c=cam||(cam={...fitFor(km)});const k=Math.exp(c.lk);
+ const sx=x=>(x-c.cx)*k+W/2,sy=y=>(y-c.cy)*k+H/2+12;
+ ctx.fillStyle=dark?'#16303d':'#bcd7e3';ctx.fillRect(0,0,W,H);
+ if(G){ctx.save();ctx.setTransform(dpr*k,0,0,dpr*k,dpr*(W/2-c.cx*k),dpr*(H/2+12-c.cy*k));
+  ctx.fillStyle=dark?'#3a3f3a':'#ece3cf';ctx.fill(G.other);ctx.save();ctx.shadowColor='rgba(40,30,20,.35)';ctx.shadowBlur=10*dpr;ctx.shadowOffsetX=3*dpr;ctx.shadowOffsetY=5*dpr;ctx.fillStyle=dark?'#55604f':'#dfe8c8';ctx.fill(G.land);ctx.restore();
+  if(G.relief&&(G.relief.naturalWidth||G.relief.width)){ctx.save();try{ctx.clip(G.land);ctx.globalCompositeOperation='overlay';ctx.globalAlpha=.8;ctx.drawImage(G.relief,0,0,G.W,G.H)}catch(e){console.warn('relief',e)}ctx.restore()}
+  // province borders, then the sea inside riding lines (Hudson Bay, Arctic) goes back to water, then lakes
+  ctx.lineJoin='round';ctx.lineWidth=1.6/k;ctx.strokeStyle=dark?'rgba(255,255,255,.45)':'rgba(70,60,50,.55)';for(const pv of G.provs)ctx.stroke(pv);
+  const wm=G.water&&G.water();if(wm&&(wm.naturalWidth||wm.width))try{const sc=dark?'#16303d':'#bcd7e3';if(!wt||wt._c!==sc){wt=document.createElement('canvas');wt.width=wm.width;wt.height=wm.height;const x=wt.getContext('2d');x.drawImage(wm,0,0);x.globalCompositeOperation='source-in';x.fillStyle=sc;x.fillRect(0,0,wt.width,wt.height);wt._c=sc}
+   if(!oc){oc=new Path2D();oc.rect(-1e4,-1e4,3e4,3e4);oc.addPath(G.other)}ctx.save();ctx.clip(oc,'evenodd');ctx.drawImage(wt,0,0,G.W,G.H);ctx.restore()}catch(e){wt=null;ctx.restore();console.warn('sea',e)}
+  ctx.fillStyle=dark?'#16303d':'#bcd7e3';ctx.fill(G.lakes);ctx.restore()}
+ ctx.setTransform(dpr,0,0,dpr,0,0);
+ const line=(d0,d1,off,w,col,dash)=>{const a=Math.min(d0,d1),b=Math.max(d0,d1);if(b-a<.01)return;ctx.beginPath();let first=true;const pts=[a,...R.pts.filter(p=>p.d>a&&p.d<b).map(p=>p.d),b];
+  for(const d of pts){const q=at(d),x=sx(q.x)+q.nx*off,y=sy(q.y)+q.ny*off;first?ctx.moveTo(x,y):ctx.lineTo(x,y);first=false}
+  ctx.lineJoin='round';ctx.lineCap='round';ctx.lineWidth=w;ctx.strokeStyle=col;ctx.setLineDash(dash||[]);ctx.stroke();ctx.setLineDash([])};
+ // the highway
+ line(0,R.len,0,5,dark?'#1d1d1d':'#5d5750');line(0,R.len,0,1,'#ffd54a',[5,6]);
+ // passes of loonies, side by side like lanes
+ // passes of loonies, side by side like lanes, joined by U-turns at each end so the back and forth shows
+ const shown=Math.min(f.full,24),per=f.full>24?f.full/24:1,gap=Math.min(shown>12?3.6:5,Math.min(W,H)*.2/Math.max(shown,1)),lw=gap*.62;
+ const offOf=i=>-7-i*gap,uturn=(i,end)=>{const d=end?R.len:0,q=at(d),q2=at(end?R.len-30:30),tx=(q.x-q2.x),ty=(q.y-q2.y),tl=Math.hypot(tx,ty)||1,o1=offOf(i),o2=offOf(i+1);
+  const x1=sx(q.x)+q.nx*o1,y1=sy(q.y)+q.ny*o1,x2=sx(q.x)+q.nx*o2,y2=sy(q.y)+q.ny*o2,b=gap*1.2;ctx.beginPath();ctx.moveTo(x1,y1);ctx.bezierCurveTo(x1+tx/tl*b,y1+ty/tl*b,x2+tx/tl*b,y2+ty/tl*b,x2,y2);ctx.lineWidth=lw;ctx.strokeStyle='#d9a628';ctx.stroke()};
+ for(let i=0;i<shown;i++){line(0,R.len,offOf(i),lw,i%2?'#c9961e':'#f0c040');uturn(i,i%2===0)}
+ const off=offOf(shown);
+ if(f.rest>0){line(f.east?0:R.len,f.d,off,Math.max(lw,3),'#ffcf3f');}
+ // the leading loonie, rolling
+ const head=at(f.full?f.d:Math.min(km,R.len)),hx=sx(head.x)+head.nx*off,hy=sy(head.y)+head.ny*off;
+ coinFace(hx,hy,11,11,(km%7)*.4);
+ ctx.font='600 12px Inter,sans-serif';ctx.textBaseline='bottom';ctx.textAlign='left';
+ // stops along the way
+ const s0=at(0),s1=at(R.len);
+ for(const [q,t] of [[s0,'Mile 0, Victoria'],[s1,"St. John's"]]){const x=sx(q.x),y=sy(q.y);if(x<-40||x>W+40||y<-20||y>H+20)continue;ctx.fillStyle=dark?'#fff':'#2a2520';ctx.beginPath();ctx.arc(x,y,3.5,0,7);ctx.fill();
+  ctx.textAlign=x>W*.6?'right':'left';ctx.lineWidth=3;ctx.strokeStyle=dark?'rgba(0,0,0,.7)':'rgba(255,255,255,.85)';ctx.strokeText(t,x+(x>W*.6?-6:6),y-5);ctx.fillText(t,x+(x>W*.6?-6:6),y-5)}
+ // headline in the corner
+ ctx.textAlign='left';ctx.fillStyle=dark?'#fff':ink;ctx.font='700 16px Inter,sans-serif';ctx.textBaseline='top';
+ const t1=f.N<1?`${len(m)} of loonies on the Trans-Canada`:`${f.N<10?f.N.toFixed(1):Math.round(f.N).toLocaleString('en-CA')} times across Canada`;
+ ctx.lineWidth=4;ctx.strokeStyle=dark?'rgba(0,0,0,.6)':'rgba(255,255,255,.8)';ctx.strokeText(t1,12,12);ctx.fillText(t1,12,12);
+ ctx.font='500 12px Inter,sans-serif';const t2=km<30?'Starting at Mile 0 in Victoria':f.N<1?`From Mile 0 to near ${f.near}`:`${f.full.toLocaleString('en-CA')} full trips, then on to near ${f.near}${per>1?` · each stripe is about ${Math.round(per)} trips`:''}`;
+ ctx.strokeText(t2,12,33);ctx.fillStyle=dark?'#ddd':mute;ctx.fillText(t2,12,33);
+ ctx.textAlign='right';ctx.textBaseline='bottom';ctx.fillText('Loonies drawn far wider than real (26.5 mm)',W-10,H-8)}
+
+function semiSide(x,gy,s,col){ // side view, cab on the right; 21.9 m long, 4.1 m tall
+ const u=s;if(21.9*u<6)return;const Y=m=>gy-m*u,X=m=>x+m*u;
+ ctx.fillStyle='#2b2b2b';for(const w of[1.2,2.6,12.6,14.0,16.9,19.6,20.9]){ctx.beginPath();ctx.arc(X(w),Y(.5),.5*u,0,7);ctx.fill()}
+ ctx.fillStyle=lg(0,Y(4.1),0,Y(1.1),['#fafafa','#d9dde0']);ctx.fillRect(X(0),Y(4.1),16.15*u,3*u);ctx.fillStyle='rgba(0,0,0,.15)';ctx.fillRect(X(0),Y(1.15),16.15*u,.12*u);
+ ctx.fillStyle=col||'#d3162c';ctx.beginPath();ctx.moveTo(X(16.6),Y(1));ctx.lineTo(X(16.6),Y(3.9));ctx.lineTo(X(19.2),Y(3.9));ctx.lineTo(X(20.2),Y(2.6));ctx.lineTo(X(21.9),Y(2.2));ctx.lineTo(X(21.9),Y(1));ctx.closePath();ctx.fill();
+ ctx.fillStyle='#9fc3d8';ctx.fillRect(X(19.2),Y(3.5),.85*u,1*u);ctx.fillStyle='#555';ctx.fillRect(X(16.2),Y(1.2),5.7*u,.2*u)}
+function drawConvoy(m,ink,mute){ // looking down a highway: semis back to back, loonies on the shoulder beside them
+ const n=Math.max(1,Math.round(m/SEMI)),hor=H*.3,f=H*1.05,ch=5+40*trk,zc=18+26*trk,cX=-(10+55*trk),lane=2+7*(1-trk),gap=SEMI+28*(1-trk);
+ const P=(X,Y,z)=>{const d=z+zc;return[W*.34+f*(X-cX)/d,hor+f*(ch-Y)/d]};
+ ctx.fillStyle=lg(0,0,0,hor,['#8fbfe0','#cfe4ef','#eef2e8']);ctx.fillRect(0,0,W,hor+1);
+ ctx.fillStyle=lg(0,hor,0,H,['#a9c08a','#7fa65c','#5e8f45']);ctx.fillRect(0,hor,W,H-hor);
+ const zEnd=Math.max(m,n*gap)+400;
+ const quad=(a,b,c,d,col,ln)=>{ctx.fillStyle=col;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.lineTo(...c);ctx.lineTo(...d);ctx.closePath();ctx.fill();if(ln){ctx.strokeStyle=ln;ctx.lineWidth=.7;ctx.stroke()}};
+ quad(P(-6,0,0),P(6,0,0),P(6,0,zEnd),P(-6,0,zEnd),'#4a4d52');
+ // lane line, dashed
+ ctx.strokeStyle='#f3f0e6';ctx.lineWidth=1.2;for(let z=0;z<Math.min(zEnd,3000);z+=12){const a=P(0,0,z),b=P(0,0,z+5);ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke()}
+ // the loonies: one coin wide, drawn a metre wide so it shows, on the right shoulder
+ const lz=m*Math.min(1,.15+trk*.85);quad(P(-5.6,0,0),P(-4.6,0,0),P(-4.6,0,lz),P(-5.6,0,lz),'#e8b931');
+ for(let z=0;z<lz;z+=z<60?1.5:z<300?6:30){const a=P(-5.6,0,z),b=P(-4.6,0,z);ctx.strokeStyle='rgba(140,95,10,.45)';ctx.lineWidth=.6;ctx.beginPath();ctx.moveTo(...a);ctx.lineTo(...b);ctx.stroke()}
+ // trucks, far to near
+ for(let i=n-1;i>=0;i--){const z0=i*gap,z1=z0+SEMI;if(z0+zc<1)continue;const xl=lane-1.3,xr=lane+1.3;
+  const red=i%7===3?'#1f4fa3':i%5===1?'#2d7a46':'#d3162c';
+  const fr=[P(xl,0,z0),P(xr,0,z0),P(xr,4.1,z0),P(xl,4.1,z0)];
+  // top, the inside side face, then the rear doors facing us
+  quad(P(xl,4.1,z0),P(xr,4.1,z0),P(xr,4.1,z1-5.8),P(xl,4.1,z1-5.8),'#e4e7ea','rgba(60,70,80,.35)');
+  const side=xl;quad(P(side,1,z0),P(side,4.1,z0),P(side,4.1,z1-5.8),P(side,1,z1-5.8),'#f6f7f8','rgba(60,70,80,.35)');
+  quad(P(side,.4,z1-5.6),P(side,3.9,z1-5.6),P(side,3.9,z1),P(side,.4,z1),red);
+  quad(P(xl,1,z0),P(xr,1,z0),P(xr,4.1,z0),P(xl,4.1,z0),'#dfe3e6');
+  if(P(0,0,z0)[1]-P(0,4.1,z0)[1]>6){const [a]=P(xl+.15,0,z0),[b]=P(xr-.15,0,z0),[,y0]=P(0,4,z0),[,y1]=P(0,1.1,z0);ctx.strokeStyle='rgba(0,0,0,.2)';ctx.lineWidth=1;ctx.beginPath();ctx.moveTo((a+b)/2,y0);ctx.lineTo((a+b)/2,y1);ctx.stroke();ctx.fillStyle='#222';const [,yw]=P(0,.5,z0),wr=(b-a)*.1;ctx.fillRect(a,yw-wr,wr*1.6,wr*2);ctx.fillRect(b-wr*1.6,yw-wr,wr*1.6,wr*2)}}
+ // labels
+ ctx.textAlign='left';ctx.textBaseline='top';ctx.font='700 16px Inter,sans-serif';ctx.lineWidth=4;ctx.strokeStyle='rgba(255,255,255,.8)';
+ const t1=`${n.toLocaleString('en-CA')} semis with 53-foot trailers, back to back`,t2=`${len(m)} of loonies laid on the shoulder beside them`;
+ ctx.strokeText(t1,12,12);ctx.fillStyle='#1f2a30';ctx.fillText(t1,12,12);ctx.font='500 12px Inter,sans-serif';ctx.strokeText(t2,12,34);ctx.fillStyle='#4d5a61';ctx.fillText(t2,12,34);
+ if(trk>.7){const [ex,ey]=P(-5.1,0,lz);ctx.globalAlpha=Math.min(1,(trk-.7)/.3);ctx.fillStyle='#1f2a30';ctx.beginPath();ctx.arc(ex,ey,3,0,7);ctx.fill();ctx.textAlign='right';ctx.textBaseline='bottom';ctx.font='700 12px Inter,sans-serif';ctx.strokeText('the last loonie',ex-6,ey-4);ctx.fillText('the last loonie',ex-6,ey-4);ctx.globalAlpha=1}
+ ctx.textAlign='right';ctx.textBaseline='bottom';ctx.font='500 12px Inter,sans-serif';ctx.fillStyle='#eef5e6';ctx.fillText('Loonies drawn wider than real (26.5 mm)',W-10,H-8)}
+function drawStand(v,ink,mute){
+ const Vh=Math.exp(view.lv),h=Math.exp(view.lh),gy=H-44,s=Vh>20?(gy-34)/Vh:Math.min((gy-34)/Vh,W*.8/(Vh*2.7)),X=m=>W*.14+m*s;
+ const big=Math.min(1,Math.max(0,(Math.log10(Vh)-.6)/1.6));
+ ctx.fillStyle=lg(0,0,0,gy,['#9fcbe8','#d7ebf3','#f4efe0']);ctx.fillRect(0,0,W,H);
+ // far hills fade in as the camera pulls back
+ if(big>0){ctx.globalAlpha=big*.8;ctx.fillStyle='#a9bccb';ctx.beginPath();ctx.moveTo(0,gy);for(let i=0;i<=80;i++){const x=i/80*W,t=i/80;ctx.lineTo(x,gy-H*(.1+.07*Math.sin(t*7.3+1)+.04*Math.sin(t*15.1)+.015*Math.sin(t*41)))}ctx.lineTo(W,gy);ctx.fill();ctx.globalAlpha=1}
+ ctx.fillStyle=lg(0,gy,0,H,['#8fc06b','#5e8f45']);ctx.fillRect(0,gy,W,H-gy);ctx.fillStyle='rgba(255,255,255,.18)';ctx.fillRect(0,gy,W,2);
+ // the world
+ cnTower(X(OBJ.cn),gy,s);semiSide(X(OBJ.semi),gy,s);for(const[m,hh]of OBJ.spruce)spruce(X(m),gy,hh,s);
+ {const ta=Math.max(rac>0?1:0,Math.min(1,(v-250)/500));if(ta>0){ctx.globalAlpha=ta;table(X(OBJ.table),gy,s);ctx.globalAlpha=1}}tire(X(OBJ.tire),gy,s);
+ // the raccoon walks from beside the stack onto the picnic table
+ const rx=OBJ.rac+(OBJ.table-.35-OBJ.rac)*rac,ry=.76*Math.min(1,rac*1.25)+Math.sin(Math.PI*rac)*.35;raccoon(X(rx),gy-ry*s,s);
+ // coins dropping onto the stack
+ const st=stack(X(0),gy,h,s,v);
+ if(drops){const cw=Math.max(st.bw,8);for(const d of drops){const y=st.by-(1-d)*(st.by-10);if(y<st.by-2){ctx.save();ctx.translate(X(0)+Math.sin(d*20)*cw*.3,y);ctx.rotate(Math.sin(d*13)*.6);coinFace(0,0,cw/2,cw*.18);ctx.restore()}}}
+ // labels
+ const lab=(t,sub,x,top)=>{if(x>-40&&x<W+40&&gy-top>6)tag(t,sub,x,top,ink,mute)};
+ if(.21*s>8)lab('Car tire, lying flat','21 cm',X(OBJ.tire)-.33*s,gy-.21*s-.33*s*.2);
+ if(.42*s>14)lab('Raccoon, sitting up','about 42 cm',X(rx)-.06*s,gy-ry*s-.45*s);
+ if(.76*s>10&&(rac>0||v>=600))lab('Picnic table','76 cm',X(OBJ.table)+.25*s,gy-.82*s);
+ if(96*s>12)lab('Sitka spruce','up to 96 m, Canada\'s tallest trees',X(OBJ.spruce[0][0])-10*s,gy-96*s-6);
+ if(21.9*s>14)lab('Semi, 53-foot trailer','21.9 m long',X(OBJ.semi),gy-4.1*s-4);
+ if(553.3*s>12)lab('CN Tower',gy-553.3*s<40?'553 m, its top is above the frame':'553 m',X(OBJ.cn)+18*s+8,Math.max(gy-553.3*s+18,gy-342*s-12));
+ ctx.textAlign='center';ctx.textBaseline='bottom';ctx.font='700 15px Inter,sans-serif';ctx.lineWidth=4;ctx.strokeStyle='rgba(255,255,255,.8)';const ty=Math.max(20,st.by-10);ctx.strokeText(len(h),X(0),ty);ctx.fillStyle='#1f2a30';ctx.fillText(len(h),X(0),ty);
+ ctx.font='500 11px Inter,sans-serif';ctx.textBaseline='top';ctx.fillStyle='#e9f3df';ctx.fillText(st.real<st.bw-1?'stack drawn wider than real':`${Math.round(h/LOON).toLocaleString('en-CA')} loonies`,X(0),gy+8)}
 function draw(){
  if(!W)return;const ink=getComputedStyle($('[data-sec=scale] h3')).color||'#111',mute=getComputedStyle($('[data-sec=scale] .note')).color||'#666';
  ctx.setTransform(dpr,0,0,dpr,0,0);ctx.clearRect(0,0,W,H);
- const s=STEPS[cur],v=custom?custom.v:s.v;
- const Vh=Math.exp(view.lv),h=Math.exp(view.lh);
- // sky: darkens with altitude of view top
- const alt=Math.log10(Math.max(Vh,1));const dark=Math.min(1,Math.max(0,(alt-4)/1.6));
- const sky=ctx.createLinearGradient(0,0,0,H);sky.addColorStop(0,`rgb(${Math.round(150-130*dark)},${Math.round(200-180*dark)},${Math.round(230-190*dark)})`);sky.addColorStop(1,'#dcecf2');ctx.fillStyle=sky;ctx.fillRect(0,0,W,H);
- if(dark>.2){ctx.fillStyle=`rgba(255,255,255,${dark*.8})`;for(let i=0;i<60;i++){const x=(i*97.3%1)*W,y=((i*57.1)%1)*H*.55;ctx.fillRect(x,y,1.4,1.4)}}
- const gy=H-38,top=26,sc=(gy-top)/Vh;
- // ground slab
- clay(P(p=>rr(p,-20,gy,W+40,60,18),[0,gy,0,H]),'#a9c98a','#6f9a55');
- const flat=v<=1000&&!custom;
- if(flat){ // bills laid on the ground, seen from above-ish
-  const n=v/100,w=Math.min(W*(n>1?.17:.3),n>1?150:260);for(let i=0;i<n;i++){const c=i%5,r=Math.floor(i/5);bill(W*.5+(n>1?(c-2)*w*1.08:0),gy-w*.3-(n>1?(1-r)*w*.6:0),w,(i*37%11-5)*.025)}
-  ctx.fillStyle=ink;ctx.font='600 13px Inter,sans-serif';ctx.textAlign='center';ctx.textBaseline='top';ctx.fillText(n>1?'10 × $100 = $1,000':'15.2 cm × 7 cm, 0.11 mm thick',W*.5,26)
- }else{
-  // references
-  let x=W*.46;const vis=REF.filter(r=>r.h<Vh*.98&&r.h*sc>(r.k==='line'||r.k==='iss'?0:9));
-  const pick=vis.slice(-3);
-  for(const r of pick){const ph=r.h*sc,y=gy-ph;
-   ctx.font='600 12px Inter,sans-serif';ctx.textAlign='left';ctx.textBaseline='bottom';
-   if(r.k==='line'||r.k==='iss'){ctx.save();ctx.setLineDash([6,6]);ctx.strokeStyle=dark>.4?'rgba(255,255,255,.7)':'rgba(30,40,50,.5)';ctx.beginPath();ctx.moveTo(0,y);ctx.lineTo(W,y);ctx.stroke();ctx.restore();
-    if(r.k==='iss'){const ix=W*.78;clay(P(p=>{rr(p,ix-26,y-4,52,8,2);rr(p,ix-6,y-9,12,18,3)},[ix,y-9,ix,y+9]),'#e8e8e8','#9a9a9a')}
-    ctx.fillStyle=dark>.4?'#fff':ink;ctx.textAlign='right';ctx.fillText(`${r.n} · ${len(r.h)}`,W-12,y-4);ctx.textAlign='left';continue}
-   let w=Math.max(r.w*sc,r.k==='mtn'?ph*3:Math.max(ph*.22,10));w=Math.min(w,W*.42);
-   const cx=x+w/2;
-   if(r.k==='mug')clay(P(p=>{rr(p,x,y,w*.8,ph,w*.1);p.moveTo(x+w*.8,y+ph*.25);p.arc(x+w*.8,y+ph*.5,ph*.22,-1.4,1.4)},[x,y,x+w,y+ph]),'#f5f1ea','#bdb3a3');
-   else if(r.k==='person')clay(P(p=>{p.arc(cx,y+ph*.08,ph*.08,0,7);rr(p,cx-w*.38,y+ph*.18,w*.76,ph*.45,w*.3);rr(p,cx-w*.3,y+ph*.58,w*.24,ph*.42,w*.1);rr(p,cx+w*.06,y+ph*.58,w*.24,ph*.42,w*.1)},[x,y,x+w,gy]),'#f0a37e','#b5653e');
-   else if(r.k==='house')clay(P(p=>{p.moveTo(x,y+ph*.45);p.lineTo(cx,y);p.lineTo(x+w,y+ph*.45);p.lineTo(x+w*.9,y+ph*.45);p.lineTo(x+w*.9,gy);p.lineTo(x+w*.1,gy);p.lineTo(x+w*.1,y+ph*.45);p.closePath()},[x,y,x+w,gy]),'#f2c879','#b98a3c');
-   else if(r.k==='tower')clay(P(p=>{p.moveTo(cx,y);p.lineTo(cx+w*.3,y+ph*.2);p.lineTo(cx+w*.3,gy);p.lineTo(cx-w*.3,gy);p.lineTo(cx-w*.3,y+ph*.2);p.closePath()},[x,y,x+w,gy]),'#e6dccb','#a99a7f');
-   else if(r.k==='cn'){clay(P(p=>{p.moveTo(cx,y);p.lineTo(cx+w*.04,y+ph*.2);p.lineTo(cx+w*.12,gy);p.lineTo(cx-w*.12,gy);p.lineTo(cx-w*.04,y+ph*.2);p.closePath();p.ellipse(cx,y+ph*.37,w*.22,ph*.035,0,0,7)},[x,y,x+w,gy]),'#ededed','#9c9c9c')}
-   else if(r.k==='mtn'){clay(P(p=>{p.moveTo(x,gy);p.lineTo(cx-w*.06,y+ph*.08);p.lineTo(cx,y);p.lineTo(x+w,gy);p.closePath()},[x,y,x+w,gy]),'#9fae9a','#5e6d5b');ctx.fillStyle='#fff';ctx.beginPath();ctx.moveTo(cx,y);ctx.lineTo(cx+w*.09,y+ph*.25);ctx.lineTo(cx-w*.12,y+ph*.25);ctx.closePath();ctx.fill()}
-   ctx.fillStyle=ink;ctx.fillText(r.n,x,y-16);ctx.fillStyle=mute;ctx.font='500 11px Inter,sans-serif';ctx.fillText(len(r.h),x,y-3);
-   x+=w+Math.max(24,W*.04)}
-  // the stack
-  const sh=Math.max(h*sc,3),bw=Math.max(.1524*sc,Math.min(56,W*.08)),bx=W*.22-bw/2,by=gy-sh;
-  clay(P(p=>rr(p,bx,by,bw,sh,Math.min(6,bw*.12)),[bx,0,bx+bw,0]),'#d9a877','#8e5f3a');
-  ctx.save();ctx.clip(P(p=>rr(p,bx,by,bw,sh,6),[]).p);ctx.strokeStyle='rgba(90,55,25,.22)';ctx.lineWidth=1;const step=Math.max(4,Math.min(10,sh/40));for(let y=gy-step;y>by;y-=step){ctx.beginPath();ctx.moveTo(bx,y);ctx.lineTo(bx+bw,y);ctx.stroke()}ctx.restore();
-  ctx.fillStyle='#c8946a';ctx.beginPath();ctx.ellipse(bx+bw/2,by+1,bw/2-1,Math.min(5,bw*.1),0,0,7);ctx.fill();
-  ctx.fillStyle=dark>.4?'#fff':ink;ctx.font='700 15px Inter,sans-serif';ctx.textAlign='center';ctx.textBaseline='bottom';ctx.fillText(len(h),bx+bw/2,Math.max(18,by-6));
-  if(.1524*sc<bw-1){ctx.fillStyle=mute;ctx.font='500 11px Inter,sans-serif';ctx.textBaseline='top';ctx.fillText('stack drawn wider than real',bx+bw/2,gy+6)}
- }
-}
+ const v=custom?custom.v:STEPS[cur].v,m=Math.exp(view.lh);
+ const L3=(f)=>{ctx.save();try{f()}catch(e){console.error('scale scene',e)}ctx.restore();ctx.setTransform(dpr,0,0,dpr,0,0)};
+ if(xf<1)L3(()=>drawStand(v,ink,mute));
+ if(xf>0&&xf<2)L3(()=>{ctx.globalAlpha=Math.min(1,xf);drawConvoy(Math.min(Math.max(m,STAND),CONVOY),ink,mute)});
+ if(xf>1)L3(()=>{ctx.globalAlpha=Math.min(1,xf-1);drawRoad(Math.max(m,1),ink,mute)})}
+addEventListener('load',()=>draw());new IntersectionObserver(es=>{if(es.some(e=>e.isIntersecting)){size()}}).observe($('#scv'));
+const capFor=v=>{const m=v*LOON;if(m<=STAND)return ` As a stack of loonies: <b>${len(m)}</b> tall (each coin is 1.95 mm thick).`;
+ if(m<=CONVOY)return ` Laid edge to edge: <b>${len(m)}</b>, as long as <b>${Math.round(m/SEMI).toLocaleString('en-CA')} semis</b> with 53-foot trailers parked back to back.`;
+ const km=m/1000,f=roadFacts(km);let t=` As loonies laid edge to edge along the Trans-Canada Highway: <b>${len(m)}</b>. `;
+ t+=km<30?`Starting at Mile 0 in Victoria, that is about a ${Math.round(km/4.8*60)}-minute walk.`:f.N<1?`From Mile 0 in Victoria the line of coins reaches about ${esc(f.near)}.`:`That covers the whole highway, Victoria to St. John's (about 7,800 km), <b>${f.N<10?f.N.toFixed(1):Math.round(f.N).toLocaleString('en-CA')} times</b>: back and forth ${f.full.toLocaleString('en-CA')} times, then on to about ${esc(f.near)}.`;
+ if(km>=40075)t+=` Enough to wrap around the Earth ${(km/40075).toFixed(km>=4e5?0:1)} times${km>=384400?`, or reach the Moon ${(km/384400).toFixed(1)} times`:''}.`;return t};
 function go(i){cur=i;const s=STEPS[i];const v=s.v;tween(v);steps();
- $('#sccap').innerHTML=`<b>${esc(label(s))}</b>${s.t?' · '+esc(s.t):''}. ${esc(s.cap)}${v>1000?` As $100 bills: <b>${len(v/100*BILL)}</b> tall.`:''}${s.src?` <a href="${s.src}" target="_blank" rel="noopener">Source</a>`:''}`}
-function tween(v){const h=v/100*BILL,near=REF.filter(r=>r.k!=='line'&&r.k!=='iss'&&r.h<=h*1.8).reduce((m,r)=>Math.max(m,r.h),0),Vh=Math.max(h,near)*1.3;const from={...view},to={lv:Math.log(Vh),lh:Math.log(h)};
- if(v<=1000){view=to;draw();return}
- if(matchMedia('(prefers-reduced-motion: reduce)').matches){view=to;draw();return}
- const t0=performance.now(),D=900;cancelAnimationFrame(anim);
- let lastF=-1e9;const f=t=>{if(t-lastF<1000/12&&t-t0<D){anim=requestAnimationFrame(f);return}lastF=t;const k=Math.min(1,(t-t0)/D),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;view={lv:from.lv+(to.lv-from.lv)*e,lh:from.lh+(to.lh-from.lh)*e};draw();if(k<1)anim=requestAnimationFrame(f)};anim=requestAnimationFrame(f)}
-function showCustom(w){custom={v:w.v};cur=0;steps();tween(w.v);$('#sccap').innerHTML=`<b>${esc(w.amt)}</b> · ${esc(w.n)}${w.vl?', stacked at '+esc(w.vl):''}. As $100 bills: <b>${len(w.v/100*BILL)}</b> tall.`}
+ $('#sccap').innerHTML=`<b>${esc(label(s))}</b>${s.t?' · '+esc(s.t):''}. ${esc(s.cap)}${capFor(v)}${s.src?` <a href="${s.src}" target="_blank" rel="noopener">Source</a>`:''}`}
+function tween(v){const m=v*LOON,Vh=viewFor(m);
+ const from={...view},to={lv:Math.log(Vh),lh:Math.log(m)},c0=cam?{...cam}:null,r0=rac,r1=v>=1000&&m<=STAND?1:0;
+ const stand=m<=STAND,wasStand=Math.exp(from.lh)<=STAND,x0=xf,x1=modeOf(m),md0=modeOf(Math.exp(from.lh)),k0=trk,k1=x1>=1?1:0;
+ const done=()=>{view=to;xf=x1;rac=r1;trk=k1;drops=null;cam=stand?null:fitFor(m/1000);draw()};
+ if(matchMedia('(prefers-reduced-motion: reduce)').matches){done();return}
+ const grow=stand&&wasStand&&m>Math.exp(from.lh)&&m<=3;
+ const t0=performance.now(),D=x1===md0?1500:2600;cancelAnimationFrame(anim);
+ let lastF=-1e9;const fr=t=>{if(t-lastF<1000/12&&t-t0<D){anim=requestAnimationFrame(fr);return}lastF=t;const k=Math.min(1,(t-t0)/D),e=k<.5?2*k*k:1-Math.pow(-2*k+2,2)/2;
+  view={lv:from.lv+(to.lv-from.lv)*e,lh:from.lh+(to.lh-from.lh)*e};rac=r0+(r1-r0)*Math.min(1,Math.max(0,(k-.25)/.6));
+  // coins rain onto the stack while it grows
+  drops=grow&&k<.95?Array.from({length:7},(_,i)=>(k*5+i/7)%1):null;
+  // between the side view and the map the two cross-fade while the camera keeps moving
+  xf=x1===md0?x1:x0+(x1-x0)*Math.min(1,Math.max(0,(e-.2)/.45));trk=k1===k0?k1:k0+(k1-k0)*Math.min(1,Math.max(0,(k-.3)/.65));
+  const mm=Math.exp(view.lh);const f=fitFor(Math.max(mm,1)/1000);cam=c0&&!wasStand?{cx:c0.cx+(f.cx-c0.cx)*e,cy:c0.cy+(f.cy-c0.cy)*e,lk:c0.lk+(f.lk-c0.lk)*Math.min(1,e*1.6)}:f;
+  draw();if(k<1)anim=requestAnimationFrame(fr);else done()};anim=requestAnimationFrame(fr)}
+function showCustom(w){custom={v:w.v};cur=0;steps();tween(w.v);$('#sccap').innerHTML=`<b>${esc(w.amt)}</b> · ${esc(w.n)}${w.vl?', laid out at '+esc(w.vl):''}.${capFor(w.v)}`}
+addEventListener('mapgeo',()=>draw());
 new ResizeObserver(size).observe($('#scv'));
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change',draw);
 go(5);
@@ -725,48 +963,83 @@ go(5);
 const YRS=['2025-26','2026-27','2027-28','2028-29','2029-30','2030-31'];
 const DD={
  cash:{yrs:YRS.slice(1),unit:'B',stack:[
-   {n:'Deficit',c:['#ff6b5e','#c8322a'],v:[62.3,62.5,57.6,53.4,52.9]},
-   {n:'Loans to Crown corporations',c:['#ffd36b','#c99a1e'],v:[59.1,66.3,66.4,36.3,32.1]},
-   {n:'Buildings, equipment and other assets',c:['#8fc6e8','#3f84b4'],v:[26.1,35.5,37.9,39.6,39.8]},
-   {n:'Other (pensions, timing, foreign exchange)',c:['#cfc6bb','#8d8378'],v:[2.0,4.7,6.1,9.8,14.3]}],
+   {n:'Deficit',c:['#e3132b','#e3132b'],v:[62.3,62.5,57.6,53.4,52.9]},
+   {n:'Loans to Crown corporations',s:'Loans to Crown corps',c:['#f2737c','#f2737c'],v:[59.1,66.3,66.4,36.3,32.1]},
+   {n:'Buildings, equipment and other assets',s:'Buildings and assets',c:['#161616','#161616'],v:[26.1,35.5,37.9,39.6,39.8]},
+   {n:'Other (pensions, timing, foreign exchange)',c:['#9b9b9b','#9b9b9b'],v:[2.0,4.7,6.1,9.8,14.3]}],
   tot:[149.5,169.0,168.0,139.1,139.1],
   cap:'Over the five years from 2026-27 to 2030-31, Ottawa plans to need <b>$764.7 billion</b> in cash, but only <b>$288.7 billion</b> of that shows up as deficits. The rest is mostly loans to Crown corporations such as CMHC, BDC and EDC (<b>$260.2 billion</b>) and spending on assets like ships, aircraft and buildings (<b>$178.9 billion</b>).',
   more:['https://charleslammam.substack.com/p/what-does-the-federal-deficit-mean','Explainer: what does the federal deficit mean?'],src:'Budget 2026, Annex 1, Table A1.11 (financial source/requirement). "Other" is the remainder: pensions and other accounts, other loans, payables and receivables, and foreign exchange.'},
- debt:{yrs:YRS,unit:'T',stack:[{n:'Federal debt (the figure Ottawa headlines)',c:['#b9a4e6','#6b52a8'],v:[1306.1,1366.5,1429.0,1486.6,1540.1,1593.0]},
-   {n:'Rest of what Ottawa owes',c:['#f08a9a','#b2394f'],v:[1012.2,1117.6,1242.8,1368.7,1463.8,1558.7]}],
+ debt:{yrs:YRS,unit:'T',stack:[{n:'Federal debt (the figure Ottawa headlines)',s:'Headline federal debt',c:['#e3132b','#e3132b'],v:[1306.1,1366.5,1429.0,1486.6,1540.1,1593.0]},
+   {n:'Rest of what Ottawa owes',s:'Rest of what is owed',c:['#161616','#161616'],v:[1012.2,1117.6,1242.8,1368.7,1463.8,1558.7]}],
   tot:[2318.3,2484.1,2671.8,2855.3,3003.9,3151.7],
   cap:'Everything the federal government owes (its total liabilities) is <b>$2.48 trillion</b> in 2026-27 and <b>$3.15 trillion</b> by 2030-31. The headline "federal debt" of <b>$1.37 trillion</b> is what is left after subtracting the government\'s financial assets (cash, loans to Crown corporations, foreign reserves) and its buildings and equipment. By 2030-31 the budget watchdog puts liabilities at about <b>$74,000 per Canadian</b>.',
   src:'Budget 2026, Annex 1, Table A1.8 (total liabilities, federal debt). "Rest of what Ottawa owes" is total liabilities minus federal debt. Per person: PBO review of Budget 2026 (Nov 17, 2026). The Canada Pension Plan is not part of these federal figures.'},
- int:{yrs:YRS,unit:'B',stack:[{n:'Public debt charges (interest)',c:['#ff6b5e','#c8322a'],v:[53.5,60.2,67.3,73.8,78.4,85.5]}],
+ int:{yrs:YRS,unit:'B',stack:[{n:'Public debt charges (interest)',s:'Interest',c:['#e3132b','#e3132b'],v:[53.5,60.2,67.3,73.8,78.4,85.5]}],
   ref:{n:'Canada Health Transfer, 2026-27',v:57.4},
   cap:'Interest on the debt rises from <b>$53.5 billion</b> to <b>$85.5 billion</b> a year by 2030-31, about 14 cents of every revenue dollar. It already costs more than the <b>$57.4 billion</b> health transfer to the provinces. By 2030-31 that is about <b>$2,000 per Canadian</b> a year.',
   src:'Budget 2026, Annex 1, Table A1.8 (public debt charges). Health transfer: Department of Finance, major federal transfers. Per person: PBO review of Budget 2026.'}};
 let dm='cash';const dcv=$('#dcv'),dx=dcv.getContext('2d');let DW=0,DH=0;
 function dsize(){const r=dcv.getBoundingClientRect();DW=r.width;DH=r.height;dcv.width=DW*dpr;dcv.height=DH*dpr;ddraw()}
 function dclay(x,y,w,h,c,rad){if(h<1)return;dx.save();dx.shadowColor='rgba(40,25,10,.25)';dx.shadowBlur=8;dx.shadowOffsetX=3;dx.shadowOffsetY=4;const g=dx.createLinearGradient(x,0,x+w,0);g.addColorStop(0,c[0]);g.addColorStop(1,c[1]);dx.fillStyle=g;dx.beginPath();dx.roundRect?dx.roundRect(x,y,w,h,rad):dx.rect(x,y,w,h);dx.fill();dx.restore();if(window.CLAYTEX){dx.save();dx.beginPath();dx.roundRect?dx.roundRect(x,y,w,h,rad):dx.rect(x,y,w,h);dx.clip();dx.fillStyle=dx.createPattern(CLAYTEX(),'repeat');dx.fillRect(x,y,w,h);dx.restore()}dx.save();dx.fillStyle='rgba(255,255,255,.25)';dx.fillRect(x+w*.12,y+3,w*.1,Math.max(0,h-6));dx.restore()}
+function dflat(x,y,w,h,c){if(h<.5)return;dx.fillStyle=c[1];dx.fillRect(x,y,w,h)}
+let dmap=null;
+function dmapTex(dark){const G=window.MAPGEO;if(!G)return null;if(dmap&&dmap._d===dark)return dmap;
+ const TW=1600,k=TW/G.W,c=document.createElement('canvas');c.width=TW;c.height=Math.round(G.H*k);const x=c.getContext('2d');
+ const sea=dark?'#132029':'#c9d9e1';x.fillStyle=sea;x.fillRect(0,0,c.width,c.height);x.setTransform(k,0,0,k,0,0);
+ x.fillStyle=dark?'#2b2f2c':'#e6dfd0';x.fill(G.other);x.fillStyle=dark?'#4a5146':'#e4e6d6';x.fill(G.land);
+ if(G.relief){x.save();x.clip(G.land);x.globalCompositeOperation='overlay';x.globalAlpha=.75;x.drawImage(G.relief,0,0,G.W,G.H);x.restore()}
+ const wm=G.water&&G.water();if(wm){const t=document.createElement('canvas');t.width=wm.width;t.height=wm.height;const y=t.getContext('2d');y.drawImage(wm,0,0);y.globalCompositeOperation='source-in';y.fillStyle=sea;y.fillRect(0,0,t.width,t.height);
+  const oc=new Path2D();oc.rect(-1e4,-1e4,3e4,3e4);oc.addPath(G.other);x.save();x.clip(oc,'evenodd');x.drawImage(t,0,0,G.W,G.H);x.restore()}
+ x.fillStyle=sea;x.fill(G.lakes);x.lineJoin='round';x.lineWidth=2.2/k;x.strokeStyle=dark?'rgba(255,255,255,.35)':'rgba(60,50,40,.4)';for(const pv of G.provs)x.stroke(pv);
+ c._d=dark;return dmap=c}
+addEventListener('mapgeo',()=>ddraw());
+const shade=(hex,f)=>{const n=parseInt(hex.slice(1),16),r=n>>16,g=n>>8&255,b=n&255,m=v=>Math.round(f<1?v*f:v+(255-v)*(f-1));return`rgb(${m(r)},${m(g)},${m(b)})`};
 function ddraw(){if(!DW)return;const D2=DD[dm],ink=getComputedStyle($('[data-sec=debt] h3')).color,mute=getComputedStyle($('[data-sec=debt] .note')).color;
+ const bg=getComputedStyle($('.dchart')).backgroundColor,q=bg.match(/[\d.]+/g).map(Number),dark=q[0]+q[1]+q[2]<300;
  dx.setTransform(dpr,0,0,dpr,0,0);dx.clearRect(0,0,DW,DH);
- const n=D2.yrs.length,L=44,Rr=12,T=34,B=40,cw=(DW-L-Rr)/n,bw=Math.min(cw*.6,90);
- const tots=D2.yrs.map((_,i)=>D2.stack.reduce((a,s)=>a+s.v[i],0));const max=Math.max(...tots,...(D2.ghost?D2.ghost.v:[]))*1.12;const sc=(DH-T-B)/max;
+ const wide=DW>640,n=D2.yrs.length,L=wide?60:16,Rr=wide?170:16;
+ // the map of Canada lies on the ground at a low angle
+ const G=window.MAPGEO,tex=dmapTex(dark),tilt=.36,mapW=DW*(wide?1.04:1.35),mapH=G?mapW*(G.H/G.W)*tilt:DH*.3,x0=(DW-mapW)/2,yTop=DH*.97-.8*mapH;
+ if(tex){dx.drawImage(tex,x0,yTop,mapW,mapH);const hz=dx.createLinearGradient(0,yTop,0,yTop+mapH*.14);hz.addColorStop(0,bg);hz.addColorStop(1,bg.replace('rgb(','rgba(').replace(')',',0)'));dx.fillStyle=hz;dx.fillRect(0,yTop-2,DW,mapH*.14+2);
+  const t0=bg.replace('rgb(','rgba(').replace(')',',0)');for(const[xa,xb]of[[0,60],[DW,DW-60]]){const sd=dx.createLinearGradient(xa,0,xb,0);sd.addColorStop(0,bg);sd.addColorStop(1,t0);dx.fillStyle=sd;dx.fillRect(Math.min(xa,xb),yTop,60,DH-yTop)}const sg=dx.createLinearGradient(0,0,0,yTop+2);sg.addColorStop(0,bg);sg.addColorStop(1,bg);dx.fillStyle=sg;dx.fillRect(0,0,DW,yTop)}
+ const baseY=yTop+.6*mapH,T=wide?44:36;
+ const tots=D2.yrs.map((_,i)=>D2.stack.reduce((a,s)=>a+s.v[i],0)),max=Math.max(...tots,D2.ref?D2.ref.v:0)*1.08,sc=(baseY-T-12)/max;
  const fmtv=v=>D2.unit==='T'?'$'+(v/1000).toFixed(2)+'T':'$'+v.toFixed(1)+'B';
- // grid
- dx.font='500 11px Inter,sans-serif';dx.fillStyle=mute;dx.strokeStyle='rgba(120,120,120,.18)';dx.textAlign='right';dx.textBaseline='middle';
- const stepv=D2.unit==='T'?500:(max>150?50:20);for(let v=0;v<=max;v+=stepv){const y=DH-B-v*sc;dx.beginPath();dx.moveTo(L,y);dx.lineTo(DW-Rr,y);dx.stroke();dx.fillText(D2.unit==='T'?'$'+(v/1000).toFixed(1)+'T':'$'+v+'B',L-6,y)}
-
- D2.yrs.forEach((yr,i)=>{const x=L+cw*i+(cw-bw)/2;let base=DH-B;
-  if(D2.ghost){const gh=D2.ghost.v[i]*sc;dx.save();dx.setLineDash([5,4]);dx.strokeStyle=mute;dx.lineWidth=1.5;dx.beginPath();dx.roundRect?dx.roundRect(x-4,base-gh,bw+8,gh,10):dx.rect(x-4,base-gh,bw+8,gh);dx.stroke();dx.restore()}
-  D2.stack.forEach((s,k)=>{const h=s.v[i]*sc;dclay(x,base-h,bw,h-(k<D2.stack.length-1?2:0),s.c,Math.min(10,bw*.15));base-=h});
-  dx.fillStyle=ink;dx.font=`700 ${cw<70?11:13}px Inter,sans-serif`;dx.textAlign='center';dx.textBaseline='bottom';dx.fillText(fmtv(D2.tot?D2.tot[i]:tots[i]),x+bw/2,base-6);
-  if(dm==='cash'){const dh=D2.stack[0].v[i]*sc;dx.fillStyle='#fff';dx.font='700 11px Inter,sans-serif';dx.textBaseline='middle';if(dh>16)dx.fillText('$'+D2.stack[0].v[i]+'B',x+bw/2,DH-B-dh/2)}
-  dx.fillStyle=mute;dx.font='500 12px Inter,sans-serif';dx.textBaseline='top';dx.fillText(cw<70?yr.slice(2):yr,x+bw/2,DH-B+8)});
- if(D2.ref){const y=DH-B-D2.ref.v*sc;dx.save();dx.setLineDash([6,5]);dx.strokeStyle=ink;dx.beginPath();dx.moveTo(L,y);dx.lineTo(DW-Rr,y);dx.stroke();dx.restore();dx.font='600 12px Inter,sans-serif';const t=(DW<500?'Health transfer':D2.ref.n)+' · $'+D2.ref.v+'B',tw=dx.measureText(t).width;dx.fillStyle=getComputedStyle($('.dchart')).backgroundColor;dx.fillRect(DW-Rr-tw-12,y+3,tw+10,18);dx.fillStyle=ink;dx.textAlign="left";dx.textBaseline="top";dx.fillText(t,DW-Rr-tw-7,y+6)}
- $('#dleg').innerHTML=D2.stack.map(s=>`<span><i style="background:linear-gradient(90deg,${s.c[0]},${s.c[1]})"></i>${esc(s.n)}</span>`).join('')+(D2.ghost?`<span><i style="border:1.5px dashed currentColor;box-shadow:none"></i>${esc(D2.ghost.n)}</span>`:'');
+ const cw=(DW-L-Rr)/n,bw=Math.min(cw*.46,64),ox=bw*.42,oy=-bw*.26;
+ // light height guides float above the map
+ dx.font='500 11px Inter,sans-serif';dx.textAlign='right';dx.textBaseline='middle';const stepv=D2.unit==='T'?1000:(max>150?50:20);
+ if(wide)for(let v=stepv;v<=max;v+=stepv){const y=baseY-v*sc;dx.strokeStyle=dark?'rgba(255,255,255,.07)':'rgba(0,0,0,.07)';dx.beginPath();dx.moveTo(L,y);dx.lineTo(DW-Rr,y);dx.stroke();dx.fillStyle=mute;dx.fillText(D2.unit==='T'?'$'+(v/1000)+'T':'$'+v+'B',L-8,y)}
+ // reference line (health transfer) as a thin glass plane
+ if(D2.ref){const y=baseY-D2.ref.v*sc;dx.save();dx.setLineDash([6,5]);dx.strokeStyle=ink;dx.globalAlpha=.7;dx.beginPath();dx.moveTo(L,y);dx.lineTo(DW-Rr,y);dx.stroke();dx.restore()}
+ D2.yrs.forEach((yr,i)=>{const x=L+cw*i+(cw-bw)/2;let base=baseY;
+  // shadow on the ground, falling back and to the left
+  const th=tots[i]*sc;dx.save();dx.fillStyle='rgba(0,0,0,.22)';dx.filter='blur(4px)';dx.beginPath();dx.moveTo(x,base);dx.lineTo(x+bw,base);dx.lineTo(x+bw+ox-Math.min(th*.5,mapH*.5),base+oy-Math.min(th*.12,30));dx.lineTo(x-Math.min(th*.5,mapH*.5)+ox*.3,base+oy*.3-Math.min(th*.12,30));dx.closePath();dx.fill();dx.restore();
+  D2.stack.forEach((s,k)=>{const h=s.v[i]*sc;if(h<.5)return;const c=s.c[1],top=base-h,last=k===D2.stack.length-1;
+   // side face
+   dx.fillStyle=shade(c,.6);dx.beginPath();dx.moveTo(x+bw,base);dx.lineTo(x+bw+ox,base+oy);dx.lineTo(x+bw+ox,top+oy);dx.lineTo(x+bw,top);dx.closePath();dx.fill();
+   // front face with a soft vertical light and floor lines, like a tower's windows
+   const g=dx.createLinearGradient(x,0,x+bw,0);g.addColorStop(0,shade(c,1.12));g.addColorStop(1,c);dx.fillStyle=g;dx.fillRect(x,top,bw,h);
+   dx.save();dx.beginPath();dx.rect(x,top,bw,h);dx.clip();dx.strokeStyle=c==='#161616'?'rgba(255,255,255,.07)':'rgba(0,0,0,.08)';dx.lineWidth=1;for(let yy=base-6;yy>top;yy-=6){dx.beginPath();dx.moveTo(x+3,yy);dx.lineTo(x+bw-3,yy);dx.stroke()}dx.restore();
+   if(!last){dx.fillStyle=dark?'rgba(0,0,0,.35)':'rgba(255,255,255,.55)';dx.fillRect(x,top,bw,1);dx.beginPath();dx.moveTo(x+bw,top);dx.lineTo(x+bw+ox,top+oy);dx.lineTo(x+bw+ox,top+oy+1);dx.lineTo(x+bw,top+1);dx.fill()}
+   // roof
+   if(last){dx.fillStyle=shade(c,1.3);dx.beginPath();dx.moveTo(x,top);dx.lineTo(x+bw,top);dx.lineTo(x+bw+ox,top+oy);dx.lineTo(x+ox,top+oy);dx.closePath();dx.fill()}
+   dx.strokeStyle=dark?'rgba(255,255,255,.18)':'rgba(0,0,0,.18)';dx.lineWidth=.8;dx.strokeRect(x+.4,top+.4,bw-.8,h-.8);
+   if(wide&&i===n-1&&h>10){const ly=top+h/2+oy/2;dx.fillStyle=c;dx.fillRect(x+bw+ox+8,ly-1,10,2);dx.fillStyle=ink;dx.font='600 12px Inter,sans-serif';dx.textAlign='left';dx.textBaseline='middle';const nm=s.s||s.n.replace(/ \(.*\)$/,'');dx.fillText(nm,x+bw+ox+22,ly)}
+   base=top});
+  dx.fillStyle=ink;dx.font=`700 ${cw<70?11:13}px Inter,sans-serif`;dx.textAlign='center';dx.textBaseline='bottom';dx.fillText(fmtv(D2.tot?D2.tot[i]:tots[i]),x+bw/2+ox/2,base+oy-5);
+  if(dm==='cash'){const dh=D2.stack[0].v[i]*sc;dx.fillStyle='#fff';dx.font='700 11px Inter,sans-serif';dx.textBaseline='middle';if(dh>16&&bw>=44)dx.fillText('$'+D2.stack[0].v[i]+'B',x+bw/2,baseY-dh/2)}
+  // year, on a small tag on the ground
+  const yl=cw<70?yr.slice(2):yr;dx.font='600 12px Inter,sans-serif';const tw=dx.measureText(yl).width+12;dx.fillStyle=dark?'rgba(10,16,20,.78)':'rgba(255,255,255,.85)';dx.beginPath();dx.roundRect?dx.roundRect(x+bw/2-tw/2,baseY+7,tw,19,9):dx.rect(x+bw/2-tw/2,baseY+7,tw,19);dx.fill();dx.fillStyle=ink;dx.textBaseline='middle';dx.textAlign='center';dx.fillText(yl,x+bw/2,baseY+17)});
+ if(D2.ref){const y=baseY-D2.ref.v*sc;dx.font='600 12px Inter,sans-serif';if(wide){dx.fillStyle=ink;dx.textAlign='left';dx.textBaseline='bottom';dx.fillText('Health transfer',DW-Rr+28,y-2);dx.textBaseline='top';dx.font='500 12px Inter,sans-serif';dx.fillStyle=mute;dx.fillText('2026-27 · $'+D2.ref.v+'B',DW-Rr+28,y+2)}
+  else{const t='Health transfer · $'+D2.ref.v+'B',tw=dx.measureText(t).width;dx.fillStyle=bg;dx.fillRect(DW-Rr-tw-8,y-22,tw+8,18);dx.fillStyle=ink;dx.textAlign='right';dx.textBaseline='bottom';dx.fillText(t,DW-Rr-4,y-6)}}
+ $('#dleg').innerHTML=D2.stack.map(s=>`<span><i style="background:${s.c[1]};border-radius:0;box-shadow:0 0 0 1px rgba(128,128,128,.6)"></i>${esc(s.n)}</span>`).join('');
  $('#dcap').innerHTML=D2.cap;$('#dsrc').innerHTML='Source: '+esc(D2.src)+` <a href="${SRC.b26}" target="_blank" rel="noopener">Budget 2026 Annex 1</a>`+(D2.more?` · <a href="${D2.more[0]}" target="_blank" rel="noopener">${esc(D2.more[1])}</a>`:'')}
 $('#dchips').onclick=e=>{const b=e.target.closest('button');if(!b)return;dm=b.dataset.m;[...$('#dchips').children].forEach(x=>x.setAttribute('aria-pressed',x===b));ddraw()};
 new ResizeObserver(dsize).observe($('.dchart'));
 
 /* watch list */
-$('#watch').innerHTML=WATCH.map((w,i)=>`<article class="wcard"><h4>${esc(w.n)}</h4><div class="amt">${esc(w.amt)} <small>${esc(w.sub)}</small></div><p class="why">${esc(w.why)}</p><div class="meta"><span class="st${w.open?' open':''}">${esc(w.st)}</span><a href="${w.src}" target="_blank" rel="noopener">${esc(w.sl)}</a>${w.v?`<button data-w="${i}">See the stack</button>`:''}</div></article>`).join('');
+$('#watch').innerHTML=WATCH.map((w,i)=>`<article class="wcard"><h4>${esc(w.n)}</h4><div class="amt">${esc(w.amt)} <small>${esc(w.sub)}</small></div><p class="why">${esc(w.why)}</p><div class="meta"><span class="st${w.open?' open':''}">${esc(w.st)}</span><a href="${w.src}" target="_blank" rel="noopener">${esc(w.sl)}</a>${w.v?`<button data-w="${i}">See it in loonies</button>`:''}</div></article>`).join('');
 $('#watch').onclick=e=>{const b=e.target.closest('[data-w]');if(!b)return;showCustom(WATCH[b.dataset.w]);$('#scv').scrollIntoView({behavior:'smooth',block:'center'})};
 })();
 </script>
